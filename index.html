@@ -2961,6 +2961,7 @@
 
 .menu .tv-nav{text-decoration:none;display:inline-block;}
 @media(max-width:700px){.menu .tv-nav{font-size:inherit;}}
+#tv-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}#tv-transition.active{opacity:1;pointer-events:auto}
 </style>
 </head>
 
@@ -3885,6 +3886,7 @@
   </button>
 
 
+  <div id="tv-transition" aria-hidden="true"></div>
   <script>
 
     /* =========================================================
@@ -3904,19 +3906,31 @@
       });
     });
 
+    let tvTransitionFrame=0;
+    let tvOriginalVolume=null;
     function openTV(event) {
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return true;
       event.preventDefault();
       if(window.tvLeaving)return false;
       window.tvLeaving=true;
+      const veil=document.getElementById("tv-transition");
+      const duration=matchMedia("(prefers-reduced-motion: reduce)").matches?0:850;
       const volume=audio.volume,start=performance.now();
+      tvOriginalVolume=volume;
+      veil.style.transitionDuration=duration+"ms";
+      veil.classList.add("active");
       function finish(){audio.pause();audio.volume=volume;window.location.assign("https://eleven59.tv/");}
-      if(audio.paused||audio.muted||volume===0){finish();return false;}
-      function fade(now){const t=Math.min(1,(now-start)/650);audio.volume=volume*(1-t);if(t<1)requestAnimationFrame(fade);else finish();}
-      requestAnimationFrame(fade);
+      if(!duration){finish();return false;}
+      function fade(now){const t=Math.min(1,(now-start)/duration);const eased=t*t*(3-2*t);audio.volume=volume*(1-eased);if(t<1)tvTransitionFrame=requestAnimationFrame(fade);else finish();}
+      tvTransitionFrame=requestAnimationFrame(fade);
       return false;
     }
-    window.addEventListener("pageshow",()=>{window.tvLeaving=false;});
+    window.addEventListener("pageshow",()=>{
+      cancelAnimationFrame(tvTransitionFrame);
+      window.tvLeaving=false;
+      if(tvOriginalVolume!==null)audio.volume=tvOriginalVolume;
+      document.getElementById("tv-transition").classList.remove("active");
+    });
     const soundControl =
       document.getElementById("sound-control");
 
