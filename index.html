@@ -2928,7 +2928,40 @@
 
     }
 
-  </style>
+      .menu .tv-nav {
+      appearance: none;
+      -webkit-appearance: none;
+
+      margin: 0;
+      padding: 0;
+
+      border: none;
+      background: none;
+
+      color: #f5f5f2;
+
+      font-size: 9px;
+      font-weight: 400;
+      letter-spacing: 1.6px;
+      line-height: 1;
+
+      opacity: .62;
+
+      cursor: pointer;
+
+      transition:
+        opacity .3s ease,
+        color .3s ease;
+    }
+
+    .menu .tv-nav:hover {
+      opacity: 1;
+    }
+
+
+.menu .tv-nav{text-decoration:none;display:inline-block;}
+@media(max-width:700px){.menu .tv-nav{font-size:inherit;}}
+</style>
 </head>
 
 
@@ -3145,6 +3178,8 @@
       >
         Q&A
       </button>
+
+      <a class="tv-nav" href="https://eleven59.tv/" onclick="return openTV(event)">TV</a>
 
       <button
         type="button"
@@ -3869,6 +3904,19 @@
       });
     });
 
+    function openTV(event) {
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return true;
+      event.preventDefault();
+      if(window.tvLeaving)return false;
+      window.tvLeaving=true;
+      const volume=audio.volume,start=performance.now();
+      function finish(){audio.pause();audio.volume=volume;window.location.assign("https://eleven59.tv/");}
+      if(audio.paused||audio.muted||volume===0){finish();return false;}
+      function fade(now){const t=Math.min(1,(now-start)/650);audio.volume=volume*(1-t);if(t<1)requestAnimationFrame(fade);else finish();}
+      requestAnimationFrame(fade);
+      return false;
+    }
+    window.addEventListener("pageshow",()=>{window.tvLeaving=false;});
     const soundControl =
       document.getElementById("sound-control");
 
