@@ -2326,9 +2326,28 @@
     }
     .goal-overlay[open] { display: grid; place-items: center; }
     .goal-overlay::backdrop { background: #8f1616; }
-    .goal-readout { text-align: center; font-family: Arial, Helvetica, sans-serif; }
-    .goal-readout h2 { font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: .5px; margin: 0; }
-    .goal-readout p { font-size: 10px; line-height: 1.5; font-weight: 400; letter-spacing: 1px; margin: 8px 0 0; }
+    .goal-readout { width: min(100%, 660px); text-align: center; font-family: Arial, Helvetica, sans-serif; }
+    .goal-table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.45; color: #fff; font-variant-numeric: tabular-nums; }
+    .goal-table th { font-size: 11px; font-weight: 600; letter-spacing: .65px; padding: 0 12px 14px; text-align: left; }
+    .goal-table td { padding: 6px 12px; vertical-align: top; text-align: left; }
+    .goal-table th:first-child,.goal-table td:first-child { padding-left: 0; width: 53%; }
+    .goal-table th:nth-child(2),.goal-table td:nth-child(2) { width: 22%; }
+    .goal-table th:last-child,.goal-table td:last-child { padding-right: 0; text-align: right; }
+    .goal-table th:last-child { white-space: nowrap; }
+    .goal-readout p { font-size: 9px; line-height: 1.5; font-weight: 400; letter-spacing: .8px; margin: 18px 0 0; }
+    @media(max-width:560px) {
+      .goal-overlay { padding: 15px; }
+      .goal-table { font-size: 11px; line-height: 1.4; }
+      .goal-table th { font-size: 9px; letter-spacing: 0; padding: 0 5px 10px; }
+      .goal-table td { padding: 5px; }
+      .goal-table th:last-child { white-space: normal; }
+      .goal-table th:first-child,.goal-table td:first-child { width: 50%; }
+    }
+    @media(max-height:490px) {
+      .goal-overlay { overflow: auto; }
+      .goal-table td { padding-top: 3px; padding-bottom: 3px; }
+      .goal-readout p { margin-top: 10px; }
+    }
 
 
 
@@ -3912,9 +3931,23 @@
 
   </div>
 
-  <dialog class="goal-overlay" id="goal-overlay" aria-labelledby="goal-heading" aria-describedby="goal-date">
+  <dialog class="goal-overlay" id="goal-overlay" aria-label="Fitness goal progress" aria-describedby="goal-date">
     <div class="goal-readout">
-      <h2 id="goal-heading">GOAL <span id="goal-progress">0%</span></h2>
+      <table class="goal-table" aria-label="Goal progress">
+        <thead><tr><th scope="col">GOAL</th><th scope="col">CURRENT</th><th scope="col">% UNTIL COMPLETION</th></tr></thead>
+        <tbody>
+          <tr data-goal="mile"><td>1-mile run under 6:00</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="5k"><td>5K run under 21:00</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="400m"><td>400m run under 58 seconds</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="murph"><td>Vested, unpartitioned Murph under 37:00</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="bench"><td>Bench press 2× body weight</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="deadlift"><td>Deadlift 3× body weight</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="swim"><td>2-mile swim under 75:00</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="boxing"><td>Win 2 amateur boxing matches</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="judo"><td>Advance 3 judo belts</td><td data-current>—</td><td data-progress>0%</td></tr>
+          <tr data-goal="wilderness"><td>3 nights alone in the wilderness</td><td data-current>—</td><td data-progress>0%</td></tr>
+        </tbody>
+      </table>
       <p id="goal-date">CURRENT AS OF <time datetime="2026-12-19">12/19</time></p>
     </div>
     <button type="button" class="goal-dismiss" id="goal-dismiss" aria-label="Close goal">back</button>
