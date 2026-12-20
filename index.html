@@ -2285,6 +2285,53 @@
       color: #050505;
     }
 
+    /* Goal readout — only reachable from the identity screen. */
+    .identity-goal-trigger,
+    .goal-dismiss {
+      position: fixed;
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+      appearance: none;
+      -webkit-appearance: none;
+      border: 0;
+      background: none;
+      color: #fff;
+      font: 400 8px/1.2 Arial, Helvetica, sans-serif;
+      letter-spacing: .15px;
+      padding: 12px 4px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .identity-overlay.white-red .identity-goal-trigger { color: #8f1616; }
+    .identity-overlay.white-black .identity-goal-trigger { color: #050505; }
+    .identity-goal-trigger:focus-visible,
+    .goal-dismiss:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+    .goal-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      height: 100dvh;
+      max-height: none;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 24px;
+      border: 0;
+      background: #8f1616;
+      color: #fff;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .goal-overlay[open] { display: grid; place-items: center; }
+    .goal-overlay::backdrop { background: #8f1616; }
+    .goal-readout { text-align: center; font-family: Arial, Helvetica, sans-serif; }
+    .goal-readout h2 { font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: .5px; margin: 0; }
+    .goal-readout p { font-size: 10px; line-height: 1.5; font-weight: 400; letter-spacing: 1px; margin: 8px 0 0; }
+
+
+
 
     /* =========================================================
        TABLET
@@ -3861,8 +3908,17 @@
     >
       11:59
     </div>
+    <button type="button" class="identity-goal-trigger" id="identity-goal-trigger" aria-haspopup="dialog">goal</button>
 
   </div>
+
+  <dialog class="goal-overlay" id="goal-overlay" aria-labelledby="goal-heading" aria-describedby="goal-date">
+    <div class="goal-readout">
+      <h2 id="goal-heading">GOAL <span id="goal-progress">0%</span></h2>
+      <p id="goal-date">CURRENT AS OF <time datetime="2026-12-19">12/19</time></p>
+    </div>
+    <button type="button" class="goal-dismiss" id="goal-dismiss" aria-label="Close goal">back</button>
+  </dialog>
 
 
   <!-- =======================================================
@@ -10044,6 +10100,31 @@
 
       }
     );
+
+    const goalTrigger = document.getElementById("identity-goal-trigger");
+    const goalOverlay = document.getElementById("goal-overlay");
+    const goalDismiss = document.getElementById("goal-dismiss");
+
+    goalTrigger.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!goalOverlay.open) goalOverlay.showModal();
+    });
+    goalOverlay.addEventListener("click", event => {
+      event.stopPropagation();
+      goalOverlay.close();
+    });
+    goalOverlay.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        goalOverlay.close();
+      }
+    });
+    goalOverlay.addEventListener("close", () => {
+      if (identity.running) goalTrigger.focus({preventScroll:true});
+    });
+
+
 
 
     /* =========================================================
