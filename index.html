@@ -2327,6 +2327,7 @@
     .goal-overlay[open] { display: grid; place-items: center; }
     .goal-overlay::backdrop { background: #8f1616; }
     .goal-readout { width: min(100%, 660px); text-align: center; font-family: Arial, Helvetica, sans-serif; }
+    .goal-readout h2 { margin: 0 0 24px; font-size: 14px; font-weight: 500; letter-spacing: .8px; line-height: 1.4; }
     .goal-table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.45; color: #fff; font-variant-numeric: tabular-nums; }
     .goal-table th { font-size: 11px; font-weight: 600; letter-spacing: .65px; padding: 0 12px 14px; text-align: left; }
     .goal-table td { padding: 6px 12px; vertical-align: top; text-align: left; }
@@ -3931,8 +3932,9 @@
 
   </div>
 
-  <dialog class="goal-overlay" id="goal-overlay" aria-label="Fitness goal progress" aria-describedby="goal-date">
+  <dialog class="goal-overlay" id="goal-overlay" aria-labelledby="goal-heading" aria-describedby="goal-date">
     <div class="goal-readout">
+      <h2 id="goal-heading">TO BE COMPLETED BY JAN. 1, 2028</h2>
       <table class="goal-table" aria-label="Goal progress">
         <thead><tr><th scope="col">GOAL</th><th scope="col">CURRENT</th><th scope="col">% UNTIL COMPLETION</th></tr></thead>
         <tbody>
