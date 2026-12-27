@@ -3031,17 +3031,46 @@
 @media(max-width:390px){.menu .tv-nav{font-size:7.4px;letter-spacing:.9px;}}
 #tv-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}#tv-transition.active{opacity:1;pointer-events:auto}
 
-    /* Shared navigation and reading area — preserve the site's visual identity. */
-    .menu {
-      display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
-      gap: 0; width: min(382px, calc(100vw - 32px)); max-width: none; flex-shrink: 0;
+    /* Navigation: explicit slots avoid iOS WebKit's collapsed intrinsic grid width.
+       Keep all five labels in independent 20% hit areas, including the TV link. */
+    #menu {
+      display: block;
+      position: relative;
+      box-sizing: border-box;
+      width: 382px;
+      max-width: 94vw;
+      min-width: 0;
+      height: 24px;
+      flex: 0 0 24px;
+      align-self: center;
+      gap: 0;
+      transform: none;
+      -webkit-transform: none;
     }
-    .menu > button, .menu > a.tv-nav {
-      display: flex; align-items: center; justify-content: center;
-      min-width: 0; min-height: 24px; box-sizing: border-box; white-space: nowrap;
-      text-align: center; font-size: 9px; letter-spacing: 1.25px;
+    #menu.show { transform: none; -webkit-transform: none; }
+    #menu > button, #menu > a.tv-nav {
+      display: block;
+      position: absolute;
+      top: 0;
+      width: 20%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      margin: 0;
+      box-sizing: border-box;
+      white-space: nowrap;
+      text-align: center;
+      font-size: 9px;
+      letter-spacing: 1.25px;
+      line-height: 24px;
     }
-    .menu > button:focus-visible, .menu > a.tv-nav:focus-visible {
+    #menu > :nth-child(1) { left: 0; }
+    #menu > :nth-child(2) { left: 20%; }
+    #menu > :nth-child(3) { left: 40%; }
+    #menu > :nth-child(4) { left: 60%; }
+    #menu > :nth-child(5) { left: 80%; }
+    #menu > button:focus-visible, #menu > a.tv-nav:focus-visible {
       outline: 1px solid rgba(245,245,242,.5); outline-offset: -2px;
     }
     #about, #scripts, #watching, #contact {
@@ -3079,8 +3108,8 @@
     @media (max-width: 700px) {
       .center { box-sizing: border-box; }
       body.panel-open .center { padding-bottom: min(24dvh, 190px); }
-      .menu { width: min(360px, calc(100vw - 22px)); }
-      .menu > button, .menu > a.tv-nav { min-height: 40px; font-size: 9px; letter-spacing: .8px; }
+      #menu { width: 360px; max-width: 94vw; height: 40px; flex: 0 0 40px; }
+      #menu > button, #menu > a.tv-nav { font-size: 9px; letter-spacing: .8px; line-height: 40px; }
       #about, #scripts, #watching, #contact {
         width: min(560px, calc(100vw - 42px - env(safe-area-inset-left) - env(safe-area-inset-right)));
         font-size: 13px; line-height: 1.6;
@@ -3101,8 +3130,8 @@
       .contact-send { padding: 8px 0; }
     }
     @media (max-width: 360px) {
-      .menu { width: calc(100vw - 12px); }
-      .menu > button, .menu > a.tv-nav { font-size: 8px; letter-spacing: .55px; }
+      #menu { width: 340px; max-width: 96vw; }
+      #menu > button, #menu > a.tv-nav { font-size: 8px; letter-spacing: .55px; }
       #about, #scripts, #watching, #contact { width: calc(100vw - 32px); }
     }
     @media (max-height: 480px) {
