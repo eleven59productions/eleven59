@@ -484,11 +484,12 @@
       position: relative;
       z-index: 50;
 
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       align-items: center;
-      justify-content: center;
-
-      gap: 26px;
+      justify-items: center;
+      width: min(392px, calc(100vw - 34px));
+      gap: 0;
       margin-top: 22px;
 
       opacity: 0;
@@ -2432,7 +2433,7 @@
       }
 
       .menu {
-        gap: 14px;
+        gap: 0;
 
         max-width:
           calc(100vw - 34px);
@@ -2798,7 +2799,7 @@
       }
 
       .menu {
-        gap: 10px;
+        gap: 0;
       }
 
       .menu button {
