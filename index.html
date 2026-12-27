@@ -3030,114 +3030,6 @@
 @media(max-width:700px){.menu .tv-nav{font-size:8px;letter-spacing:1.2px;}}
 @media(max-width:390px){.menu .tv-nav{font-size:7.4px;letter-spacing:.9px;}}
 #tv-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}#tv-transition.active{opacity:1;pointer-events:auto}
-
-    /* Navigation: explicit slots avoid iOS WebKit's collapsed intrinsic grid width.
-       Keep all five labels in independent 20% hit areas, including the TV link. */
-    #menu {
-      display: block;
-      position: relative;
-      box-sizing: border-box;
-      width: 382px;
-      max-width: 94vw;
-      min-width: 0;
-      height: 24px;
-      flex: 0 0 24px;
-      align-self: center;
-      gap: 0;
-      transform: none;
-      -webkit-transform: none;
-    }
-    #menu.show { transform: none; -webkit-transform: none; }
-    #menu > button, #menu > a.tv-nav {
-      display: block;
-      position: absolute;
-      top: 0;
-      width: 20%;
-      height: 100%;
-      min-width: 0;
-      min-height: 0;
-      padding: 0;
-      margin: 0;
-      box-sizing: border-box;
-      white-space: nowrap;
-      text-align: center;
-      font-size: 9px;
-      letter-spacing: 1.25px;
-      line-height: 24px;
-    }
-    #menu > :nth-child(1) { left: 0; }
-    #menu > :nth-child(2) { left: 20%; }
-    #menu > :nth-child(3) { left: 40%; }
-    #menu > :nth-child(4) { left: 60%; }
-    #menu > :nth-child(5) { left: 80%; }
-    #menu > button:focus-visible, #menu > a.tv-nav:focus-visible {
-      outline: 1px solid rgba(245,245,242,.5); outline-offset: -2px;
-    }
-    #about, #scripts, #watching, #contact {
-      position: fixed; left: 50%;
-      top: var(--section-top, calc(50dvh + 125px));
-      bottom: var(--section-bottom, 0px);
-      width: min(560px, calc(100vw - 64px)); box-sizing: border-box;
-      overflow-x: hidden; overflow-y: auto;
-      padding-bottom: calc(32px + env(safe-area-inset-bottom));
-      scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain; touch-action: pan-y;
-      font-size: 12px; line-height: 1.7; overflow-wrap: break-word;
-    }
-    #about::-webkit-scrollbar, #scripts::-webkit-scrollbar,
-    #watching::-webkit-scrollbar, #contact::-webkit-scrollbar { display: none; }
-    @media (prefers-reduced-motion:no-preference) {
-      .panel.show { transition: opacity .26s ease, transform .26s ease, filter .26s ease, visibility .26s ease; }
-    }
-    #scripts .description, #watching .description { margin-top: 18px; }
-    .script-title, .watch-title {
-      max-width: 100%; white-space: normal; text-align: left; vertical-align: baseline;
-      line-height: inherit; text-decoration: underline; text-underline-offset: 3px; border-bottom: 0;
-    }
-    .watch-current { min-height: 0; }
-    .watch-actions { margin-top: 10px; flex-wrap: wrap; }
-    .month-slot { height: auto; max-height: 0; }
-    .month-slot.open { height: auto; max-height: 104px; }
-    .month-row { position: relative; flex-wrap: wrap; justify-content: flex-start; gap: 8px 18px; }
-    .month-button { font-size: 10px; line-height: 1.5; }
-    .contact-line { line-height: 1.65; }
-    .contact-to, .contact-inline-field, .contact-message-field,
-    .contact-send, .contact-status { font-size: 10px; }
-    .contact-inline-field input, .contact-message-field textarea { font-size: 12px; }
-    .contact-form.open { max-height: 285px; }
-    @media (max-width: 700px) {
-      .center { box-sizing: border-box; }
-      body.panel-open .center { padding-bottom: min(24dvh, 190px); }
-      #menu { width: 360px; max-width: 94vw; height: 40px; flex: 0 0 40px; }
-      #menu > button, #menu > a.tv-nav { font-size: 9px; letter-spacing: .8px; line-height: 40px; }
-      #about, #scripts, #watching, #contact {
-        width: min(560px, calc(100vw - 42px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-        font-size: 13px; line-height: 1.6;
-        padding-bottom: calc(28px + env(safe-area-inset-bottom)); text-align: left;
-      }
-      #about .about-trigger { font-size: inherit; }
-      #scripts p { margin-bottom: 12px; }
-      .previous-months, .subscribe-toggle { font-size: 10px; line-height: 1.4; height: auto; }
-      .watch-actions { gap: 12px; }
-      .month-row { gap: 5px 14px; }
-      .month-button { font-size: 10px; padding: 3px 0; }
-      .subscribe-input { font-size: 16px; height: 38px; padding: 0 6px; }
-      .subscribe-input::placeholder { font-size: 11px; }
-      .subscribe-box { width: min(310px, 100%); }
-      .contact-form.open { max-height: 390px; }
-      .contact-inline-field input, .contact-message-field textarea { font-size: 16px; }
-      .contact-message-field textarea { height: 66px; min-height: 66px; max-height: 100px; }
-      .contact-send { padding: 8px 0; }
-    }
-    @media (max-width: 360px) {
-      #menu { width: 340px; max-width: 96vw; }
-      #menu > button, #menu > a.tv-nav { font-size: 8px; letter-spacing: .55px; }
-      #about, #scripts, #watching, #contact { width: calc(100vw - 32px); }
-    }
-    @media (max-height: 480px) {
-      body.panel-open .center { padding-bottom: min(36dvh, 155px); box-sizing: border-box; }
-    }
-
 </style>
 </head>
 
@@ -3330,8 +3222,6 @@
 
       <button
         type="button"
-        aria-controls="about"
-        aria-expanded="false"
         onclick="showPanel('about',this)"
       >
         ABOUT
@@ -3339,8 +3229,6 @@
 
       <button
         type="button"
-        aria-controls="scripts"
-        aria-expanded="false"
         onclick="showPanel('scripts',this)"
       >
         SCRIPTS
@@ -3348,19 +3236,16 @@
 
       <button
         type="button"
-        aria-controls="watching"
-        aria-expanded="false"
         onclick="showPanel('watching',this)"
       >
         WATCHING
       </button>
 
+
       <a class="tv-nav" href="https://eleven59.tv/" onclick="return openTV(event)">TV</a>
 
       <button
         type="button"
-        aria-controls="contact"
-        aria-expanded="false"
         onclick="showPanel('contact',this)"
       >
         CONTACT
@@ -5466,9 +5351,10 @@
 
       }
 
-      document.getElementById("menu").classList.add("show");
-      layoutSections();
-      requestAnimationFrame(layoutSections);
+      document
+        .getElementById("menu")
+        .classList
+        .add("show");
 
       document
         .getElementById("enter")
@@ -5994,9 +5880,33 @@
 
       }
 
-      description.innerHTML = scriptDescriptions[script] || "";
-      description.classList.toggle("show", !!description.innerHTML);
-      keepDetailVisible(document.getElementById("scripts"), description);
+      description
+        .classList
+        .remove("show");
+
+      scriptDescriptionTimer =
+        setTimeout(() => {
+
+          if (
+            currentScript !==
+            script
+          ) {
+            return;
+          }
+
+          description.innerHTML =
+            scriptDescriptions[
+              script
+            ];
+
+          description
+            .classList
+            .add("show");
+
+          scriptDescriptionTimer =
+            null;
+
+        },180);
 
     }
 
@@ -6566,10 +6476,21 @@
       currentWatchMonth =
         month;
 
-      description.innerHTML = "";
-      renderMonth(currentWatchMonth);
-      renderMonthNavigation();
-      watchingPanel.scrollTop = 0;
+      setTimeout(() => {
+
+        description.innerHTML =
+          "";
+
+        renderMonth(
+          currentWatchMonth
+        );
+
+        renderMonthNavigation();
+
+        watchingPanel.scrollTop =
+          0;
+
+      },180);
 
     }
 
@@ -6589,11 +6510,34 @@
           "scroll-hint"
         );
 
-      const content = watchDescriptions[title] || "";
-      description.innerHTML = content;
-      description.classList.toggle("show", !!content);
-      scrollHint.textContent = "";
-      keepDetailVisible(document.getElementById("watching"), description);
+      description
+        .classList
+        .remove("show");
+
+      const content =
+        watchDescriptions[
+          title
+        ] || "";
+
+      scrollHint.textContent =
+        content
+          ? "(scroll down)"
+          : "";
+
+      setTimeout(() => {
+
+        description.innerHTML =
+          content;
+
+        if (content) {
+
+          description
+            .classList
+            .add("show");
+
+        }
+
+      },180);
 
     }
 
@@ -6626,11 +6570,25 @@
 
     function layoutWatchingTicker() {
 
-      const aboutButton = document.querySelector('.menu [aria-controls="about"]');
-      const contactButton = document.querySelector('.menu [aria-controls="contact"]');
-      if (!aboutButton || !contactButton) return;
-      const aboutRect = aboutButton.getBoundingClientRect();
-      const contactRect = contactButton.getBoundingClientRect();
+      const menuButtons =
+        document.querySelectorAll(
+          ".menu button"
+        );
+
+      if (
+        menuButtons.length <
+        5
+      ) {
+        return;
+      }
+
+      const aboutRect =
+        menuButtons[0]
+          .getBoundingClientRect();
+
+      const contactRect =
+        menuButtons[4]
+          .getBoundingClientRect();
 
       const slotRect =
         coinSubline
@@ -7373,37 +7331,6 @@
        PANELS
     ========================================================= */
 
-    // All four sections share the actual navigation baseline instead of separate
-    // hard-coded viewport offsets, including after mobile browser chrome changes.
-    function layoutSections() {
-      const menu = document.getElementById("menu");
-      const menuBottom = menu.getBoundingClientRect().bottom;
-      const viewport = window.visualViewport;
-      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-      const keyboardInset = Math.max(0, window.innerHeight - viewportBottom);
-      const typing = keyboardInset > 90 && document.activeElement &&
-        document.activeElement.matches("#contact input, #contact textarea, #watching input");
-      const sectionTop = typing ? Math.min(menuBottom + 18, Math.max(16, viewportBottom - 180)) : menuBottom + 18;
-      document.documentElement.style.setProperty("--section-top", Math.round(sectionTop) + "px");
-      document.documentElement.style.setProperty("--section-bottom", Math.round(typing ? keyboardInset : 0) + "px");
-      layoutWatchingTicker();
-    }
-
-    function keepDetailVisible(panel, detail) {
-      requestAnimationFrame(() => {
-        if (!panel.classList.contains("show") || !detail.classList.contains("show")) return;
-        const panelRect = panel.getBoundingClientRect();
-        const detailRect = detail.getBoundingClientRect();
-        const visibleStart = detailRect.top;
-        const desiredBottom = Math.min(detailRect.bottom, visibleStart + 80);
-        if (desiredBottom > panelRect.bottom - 20) {
-          panel.scrollBy({top: Math.min(visibleStart - panelRect.top, desiredBottom - panelRect.bottom + 24), behavior: "auto"});
-        }
-      });
-    }
-    if (window.visualViewport) window.visualViewport.addEventListener("resize", layoutSections);
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(layoutSections).observe(document.getElementById("menu"));
-
     function showPanel(
       panelId,
       clickedButton
@@ -7424,7 +7351,6 @@
           panelId
         );
 
-      if (!selectedPanel) return;
       const wasOpen =
         selectedPanel
           .classList
@@ -7493,8 +7419,9 @@
 
       navButtons.forEach(button => {
 
-        button.classList.remove("active");
-        button.setAttribute("aria-expanded", "false");
+        button
+          .classList
+          .remove("active");
 
       });
 
@@ -7511,8 +7438,9 @@
           clickedButton
         ) {
 
-          clickedButton.classList.add("active");
-          clickedButton.setAttribute("aria-expanded", "true");
+          clickedButton
+            .classList
+            .add("active");
 
         }
 
@@ -7544,11 +7472,9 @@
       }
 
 
-      document.body.classList.toggle("panel-open", !wasOpen);
-      selectedPanel.scrollTop = 0;
-      layoutSections();
-      requestAnimationFrame(layoutSections);
-      setWatchingDailyVisible(openingWatching);
+      setWatchingDailyVisible(
+        openingWatching
+      );
 
     }
 
@@ -10290,7 +10216,7 @@
       "resize",
       function() {
 
-        layoutSections();
+        layoutWatchingTicker();
 
         if (
           channelStaticState.active
@@ -11232,7 +11158,7 @@
 
     renderMonthNavigation();
 
-    layoutSections();
+    layoutWatchingTicker();
 
     applySunsetTheme(
       true
