@@ -10473,8 +10473,8 @@
         return seed / 4294967296;
       }
       // Dense, subtly staggered microbeads across the face of a thin disc.
-      for (let y = -68; y <= 68; y += 1.04) {
-        for (let x = -68; x <= 68; x += 1.04) {
+      for (let y = -68; y <= 68; y += 1.5) {
+        for (let x = -68; x <= 68; x += 1.5) {
           const px = x + (random() - .5) * .85;
           const py = y + (random() - .5) * .85;
           if (px * px + py * py > 68.6 * 68.6) continue;
@@ -10485,6 +10485,12 @@
             sx: 0, sy: 0
           });
         }
+      }
+      // Thin the staggered field evenly to the requested exact count.
+      while (points.length > 6500) {
+        const j = Math.floor(random() * points.length);
+        points[j] = points[points.length - 1];
+        points.pop();
       }
       const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424", "#f1f1f1", "#ffffff"];
       const buckets = palette.map((_, i) => points.filter(p => p.tint === i));
@@ -10585,7 +10591,7 @@
               gl.clear(gl.COLOR_BUFFER_BIT);
               gl.uniform2f(rotationUniform,c,s);
               gl.uniform1f(scaleUniform,scale);
-              gl.uniform1f(pointUniform,Math.max(1,1.32*scale*ratio));
+              gl.uniform1f(pointUniform,Math.max(1,1.7*scale*ratio));
               gl.drawArrays(gl.POINTS,0,ordered.length);
             }
           };
@@ -10717,7 +10723,7 @@
           p.sx = size/2+bx+p.dx;
           p.sy = size/2+by+p.dy;
         }
-        // Over thirteen thousand tiny round beads, drawn in six batched paths,
+        // 6,500 tiny round beads, drawn in six batched paths,
         // with no separate per-particle DOM or animation objects.
         if (gpu) {
           gpu.draw(c,s,scale,dpr,active);
@@ -10725,7 +10731,7 @@
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, size, size);
-        const bead = .66 * scale;
+        const bead = .85 * scale;
         for (let i = 0; i < palette.length; i++) {
           ctx.fillStyle = palette[i];
           ctx.beginPath();
