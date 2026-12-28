@@ -3070,6 +3070,24 @@
       }
     }
 
+
+    /* Navigation hover must be instant and as bright as its selected state.
+       any-hover also covers a mouse attached to a touch-capable device. */
+    @media (any-hover:hover) {
+      .menu button:hover,
+      .menu a.tv-nav:hover {
+        color: #ffffff !important;
+        opacity: 1 !important;
+        text-decoration: underline !important;
+        text-decoration-color: #ffffff !important;
+        text-decoration-thickness: 1px !important;
+        text-underline-offset: 3px !important;
+        text-shadow: 0 0 1px #fff, 0 0 5px rgba(255,255,255,.75);
+        -webkit-text-stroke: .22px #fff;
+        transition: none;
+      }
+    }
+
 </style>
 </head>
 
