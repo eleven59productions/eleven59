@@ -217,6 +217,11 @@
       box-shadow: none;
     }
 
+
+    .logo.coin-slicing .logo-face {
+      color: transparent;
+    }
+
     .logo-face {
       position: absolute;
       inset: 0;
@@ -10432,6 +10437,40 @@
       canvas.setAttribute("aria-hidden", "true");
       canvas.style.cssText = "position:fixed;pointer-events:none;z-index:0;display:none;";
       document.body.insertBefore(canvas, document.querySelector(".center"));
+
+      // Sample the same typography as the DOM logo into a high-resolution
+      // alpha mask, then assign white beads to the glyphs themselves.
+      const maskCanvas = document.createElement("canvas");
+      maskCanvas.width = maskCanvas.height = 414;
+      const mask = maskCanvas.getContext("2d", { willReadFrequently: true });
+      if (!mask) return { draw() {} };
+      const face = coin.querySelector(".logo-face.front");
+      const font = getComputedStyle(face);
+      const label = face.textContent.trim();
+      mask.scale(3, 3);
+      mask.font = font.fontWeight + " " + font.fontSize + " " + font.fontFamily;
+      mask.fillStyle = "#fff";
+      mask.textAlign = "left";
+      mask.textBaseline = "alphabetic";
+      const spacing = parseFloat(font.letterSpacing) || 0;
+      const glyphs = Array.from(label);
+      const widths = glyphs.map(glyph => mask.measureText(glyph).width);
+      const metrics = mask.measureText(label);
+      const ascent = metrics.fontBoundingBoxAscent ?? parseFloat(font.fontSize) * .8;
+      const descent = metrics.fontBoundingBoxDescent ?? parseFloat(font.fontSize) * .2;
+      const baseline = 69 + (ascent - descent) / 2;
+      let left = 69 - (widths.reduce((sum, width) => sum + width, 0) +
+        spacing * glyphs.length) / 2;
+      for (let i = 0; i < glyphs.length; i++) {
+        mask.fillText(glyphs[i], left, baseline);
+        left += widths[i] + spacing;
+      }
+      const glyphAlpha = mask.getImageData(0, 0, 414, 414).data;
+      function isLetter(x, y) {
+        const ix = Math.max(0, Math.min(413, Math.round((x + 69) * 3)));
+        const iy = Math.max(0, Math.min(413, Math.round((y + 69) * 3)));
+        return glyphAlpha[(iy * 414 + ix) * 4 + 3] > 95;
+      }
       const points = [];
       let seed = 1159;
       function random() {
@@ -10446,12 +10485,13 @@
           if (px * px + py * py > 68.6 * 68.6) continue;
           points.push({
             x: px, y: py, z: (random() - .5) * 1.45,
-            tint: Math.floor(random() * 4), dx: 0, dy: 0, vx: 0, vy: 0,
+            tint: isLetter(px, py) ? 4 + Math.floor(random() * 2) : Math.floor(random() * 4),
+            dx: 0, dy: 0, vx: 0, vy: 0,
             sx: 0, sy: 0
           });
         }
       }
-      const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424"];
+      const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424", "#f1f1f1", "#ffffff"];
       const buckets = palette.map((_, i) => points.filter(p => p.tint === i));
       const finePointer = matchMedia("(any-hover: hover) and (any-pointer: fine)");
       const segments = [];
@@ -10557,7 +10597,7 @@
           p.sx = size/2+bx+p.dx;
           p.sy = size/2+by+p.dy;
         }
-        // Over thirteen thousand tiny round beads, drawn in four batched paths,
+        // Over thirteen thousand tiny round beads, drawn in six batched paths,
         // with no separate per-particle DOM or animation objects.
         const bead = .76 * scale;
         for (let i = 0; i < palette.length; i++) {
