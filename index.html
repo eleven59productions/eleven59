@@ -211,6 +211,12 @@
       outline: none;
     }
 
+
+    .logo.coin-slicing {
+      background: transparent;
+      box-shadow: none;
+    }
+
     .logo-face {
       position: absolute;
       inset: 0;
@@ -10415,6 +10421,158 @@
        SHARED ANIMATION CLOCK
     ========================================================= */
 
+
+    // The home coin is solid at rest. A brief particle simulation takes over
+    // only while a mouse stroke intersects it; the original logo and controls
+    // remain in the DOM and retain their normal click/keyboard behavior.
+    const coinSlice = (() => {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { alpha: true });
+      if (!ctx) return { draw() {} };
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.style.cssText = "position:fixed;pointer-events:none;z-index:0;display:none;";
+      document.body.insertBefore(canvas, document.querySelector(".center"));
+      const points = [];
+      let seed = 1159;
+      function random() {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      // Dense, subtly staggered microbeads across the face of a thin disc.
+      for (let y = -68; y <= 68; y += 1.04) {
+        for (let x = -68; x <= 68; x += 1.04) {
+          const px = x + (random() - .5) * .85;
+          const py = y + (random() - .5) * .85;
+          if (px * px + py * py > 68.6 * 68.6) continue;
+          points.push({
+            x: px, y: py, z: (random() - .5) * 1.45,
+            tint: Math.floor(random() * 4), dx: 0, dy: 0, vx: 0, vy: 0,
+            sx: 0, sy: 0
+          });
+        }
+      }
+      const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424"];
+      const buckets = palette.map((_, i) => points.filter(p => p.tint === i));
+      const finePointer = matchMedia("(any-hover: hover) and (any-pointer: fine)");
+      const segments = [];
+      let previous = null, active = false, lastStroke = 0, lastFrame = 0, dpr = 0;
+      const size = 300;
+      function reset() {
+        if (active) {
+          coin.classList.remove("coin-slicing");
+          canvas.style.display = "none";
+          for (const p of points) p.dx = p.dy = p.vx = p.vy = 0;
+        }
+        active = false;
+        segments.length = 0;
+        previous = null;
+      }
+      function nearest(x, y, a, b) {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1,
+          ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+        return [a.x + t * dx, a.y + t * dy];
+      }
+      document.addEventListener("pointermove", event => {
+        if (event.pointerType !== "mouse" || !finePointer.matches || reducedMotion.matches ||
+            channelStaticState.active || identity.running || document.hidden) return;
+        const now = performance.now();
+        const b = { x: event.clientX, y: event.clientY };
+        const a = previous && now - previous.time < 150 ? previous : b;
+        previous = { ...b, time: now };
+        if (a.x === b.x && a.y === b.y && active) return;
+        const r = coin.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return;
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        // Check the swept stroke, not just its final pixel, so fast mouse
+        // passes split the sphere field even if they skip over the element.
+        const steps = Math.max(1, Math.min(48, Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/7)));
+        let hits = false;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = a.x + (b.x-a.x)*t, y = a.y + (b.y-a.y)*t;
+          if (((x-cx)/(r.width/2+2))**2 + ((y-cy)/(r.height/2+2))**2 > 1) continue;
+          const hit = document.elementFromPoint(x, y);
+          if (hit && (hit === coin || coin.contains(hit))) { hits = true; break; }
+        }
+        if (!hits) return;
+        if (!active) {
+          active = true;
+          lastFrame = now;
+        }
+        lastStroke = now;
+        segments.push({ a, b });
+        if (segments.length > 12) segments.shift();
+      }, { passive: true });
+      window.addEventListener("blur", reset);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
+      document.addEventListener("pointerleave", () => { previous = null; });
+      function draw(now, angle) {
+        if (!active) return;
+        if (reducedMotion.matches || channelStaticState.active || identity.running ||
+            now - lastStroke > 1450 || document.hidden) { reset(); return; }
+        const rect = coin.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+        if (rect.height < 1) { reset(); return; }
+        const scale = coin.offsetWidth / 138;
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        if (ratio !== dpr) {
+          dpr = ratio;
+          canvas.width = Math.round(size * dpr);
+          canvas.height = Math.round(size * dpr);
+          canvas.style.width = size + "px";
+          canvas.style.height = size + "px";
+        }
+        canvas.style.left = (cx - size / 2) + "px";
+        canvas.style.top = (cy - size / 2) + "px";
+        canvas.style.display = "block";
+        coin.classList.add("coin-slicing");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size, size);
+        const rad = angle * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
+        const dt = Math.max(.3, Math.min(2, (now - lastFrame) / 16.667));
+        lastFrame = now;
+        const strokes = segments.splice(0);
+        const radius = 17 * scale;
+        for (const p of points) {
+          const depth = (-p.x * s + p.z * c) * scale;
+          const perspective = 1400 / (1400 - depth);
+          const bx = (p.x*c + p.z*s) * scale * perspective;
+          const by = p.y * scale * perspective;
+          for (const stroke of strokes) {
+            const x = cx + bx + p.dx, y = cy + by + p.dy;
+            const [nx, ny] = nearest(x, y, stroke.a, stroke.b);
+            let ox = x - nx, oy = y - ny;
+            const distance = Math.hypot(ox, oy);
+            if (distance >= radius) continue;
+            if (distance < .01) { ox = p.x*.01 || 1; oy = p.y*.01; }
+            const length = Math.hypot(ox, oy) || 1;
+            const force = (1 - distance/radius) ** 1.5 * 9;
+            p.vx += (ox/length)*force; p.vy += (oy/length)*force;
+          }
+          p.vx = (p.vx-p.dx*.071*dt)*Math.pow(.76,dt);
+          p.vy = (p.vy-p.dy*.071*dt)*Math.pow(.76,dt);
+          p.dx = Math.max(-60,Math.min(60,p.dx+p.vx*dt));
+          p.dy = Math.max(-60,Math.min(60,p.dy+p.vy*dt));
+          p.sx = size/2+bx+p.dx;
+          p.sy = size/2+by+p.dy;
+        }
+        // Over thirteen thousand tiny round beads, drawn in four batched paths,
+        // with no separate per-particle DOM or animation objects.
+        const bead = .76 * scale;
+        for (let i = 0; i < palette.length; i++) {
+          ctx.fillStyle = palette[i];
+          ctx.beginPath();
+          for (const p of buckets[i]) {
+            ctx.moveTo(p.sx+bead,p.sy);
+            ctx.arc(p.sx,p.sy,bead,0,Math.PI*2);
+          }
+          ctx.fill();
+        }
+      }
+      return { draw };
+    })();
+
     function syncRotation(now) {
 
       const elapsed =
@@ -10922,6 +11080,8 @@
 
       }
 
+
+      coinSlice.draw(now, baseAngle + ((movement.active || movement.returning) ? 0 : coinImpulseAngle));
 
       qaLogo.style.transform =
         "rotateY(" +
