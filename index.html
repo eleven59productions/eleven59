@@ -11792,12 +11792,34 @@
           source.start(t);source.stop(t+.055);
         }catch(_){}
       }
+      // The five navigation labels use a clean, faint glass-like chirp, not noise.
+      function navigationChirp(){
+        if(!allowed() || !context || context.state!=="running" || !output)return;
+        const t=context.currentTime;
+        if(t-lastTime<.021)return;
+        lastTime=t;
+        try{
+          const tone=context.createOscillator(), gain=context.createGain();
+          tone.type="sine";
+          tone.frequency.setValueAtTime(2850,t);
+          tone.frequency.exponentialRampToValueAtTime(2400,t+.038);
+          gain.gain.setValueAtTime(.0001,t);
+          gain.gain.exponentialRampToValueAtTime(.032,t+.0025);
+          gain.gain.exponentialRampToValueAtTime(.0001,t+.039);
+          tone.connect(gain);gain.connect(output);
+          tone.onended=()=>{tone.disconnect();gain.disconnect();};
+          tone.start(t);tone.stop(t+.04);
+        }catch(_){}
+      }
       document.addEventListener("pointerover",event=>{
         if(event.pointerType!=="mouse" && event.pointerType!=="pen")return;
         const target=controlAt(event.target);
         if(target===lastTarget)return;
         lastTarget=target;
-        if(target)tick();
+        if(target){
+          if(target.matches(".menu button,.menu a.tv-nav"))navigationChirp();
+          else tick();
+        }
       },{passive:true,capture:true});
       document.addEventListener("pointerout",event=>{
         if(event.pointerType!=="mouse" && event.pointerType!=="pen")return;
