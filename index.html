@@ -3044,7 +3044,7 @@
 
     /* Site-wide hover feedback: visual changes only, no layout or click changes. */
     @media (hover:hover) and (pointer:fine) {
-      :is(a[href], button, [role="button"], [role="link"], [onclick], summary):not(:disabled):not([aria-disabled="true"]):not(.channel-static):not(.identity-overlay):not(.goal-overlay):not(.logo):not(.channel-static-coin):hover {
+      :is(a[href], button, [role="button"], [role="link"], [onclick], summary):not(:disabled):not([aria-disabled="true"]):not(.channel-static):not(.identity-overlay):not(.goal-overlay):not(.logo):not(.channel-static-coin):not(.script-symbols):not(.watch-emoji-button):not(.subscribe-mailbox-button):hover {
         color: #fff !important;
         opacity: 1 !important;
         text-decoration: underline !important;
@@ -3060,9 +3060,6 @@
       :is(.white-red,.white-black) :is(a[href],button,[role="button"],[onclick]):not(:disabled):hover {
         text-shadow: 0 0 2px #555, 0 0 5px #555;
         -webkit-text-stroke: .25px #555;
-      }
-      :is(.script-symbols,.watch-emoji-button,.subscribe-mailbox-button):hover {
-        filter: brightness(1.18) drop-shadow(0 0 3px rgba(255,255,255,.5));
       }
       :is(input:not([type="hidden"]),textarea,select):not(:disabled):hover {
         border-color: #fff !important;
@@ -3086,6 +3083,18 @@
         -webkit-text-stroke: .22px #fff;
         transition: none;
       }
+    }
+
+
+    /* The original DOM labels retain their exact layout, hit targets and accessibility. */
+    .menu button,.menu .tv-nav {position:relative;}
+    .menu .nav-particle-glyph {
+      position:absolute;left:-6px;top:-6px;pointer-events:none;display:block;
+    }
+    .menu button.active {text-decoration-color:#fff !important;}
+    .menu .nav-particle-text:hover {text-decoration-color:#fff !important;}
+    .nav-particle-flights {
+      position:fixed;z-index:51;pointer-events:none;display:none;
     }
 
 </style>
@@ -11816,7 +11825,7 @@
         const target=controlAt(event.target);
         if(target===lastTarget)return;
         lastTarget=target;
-        if(target){
+        if(target&&!target.matches(".script-symbols,.watch-emoji-button,.subscribe-mailbox-button")){
           if(target.matches(".menu button,.menu a.tv-nav"))navigationChirp();
           else tick();
         }
@@ -11829,6 +11838,324 @@
       audio.addEventListener("volumechange",()=>{
         if(output&&context)output.gain.setTargetAtTime(allowed()?.65:0,context.currentTime,.008);
       });
+    })();
+
+  
+    /* 60,000 white navigation microbeads, with the coin's spring/escape physics.
+       A dense glyph raster is the accumulated resting coverage of the individual
+       beads. Only the coverage owned by disturbed beads is removed from it. */
+    (() => {
+      const menu=document.getElementById("menu");
+      const labels=Array.from(menu.querySelectorAll("button,a.tv-nav"));
+      const TOTAL=60000, PAD=6, CELL=4, BRUSH=3.4, MAX_FLIGHTS=64;
+      const fine=matchMedia("(any-hover:hover) and (any-pointer:fine)");
+      let fields=[], previous=null, seed=1159, frame=0, rebuildFrame=0, lastFrame=0, flying=0;
+      const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+      const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      const overlay=document.createElement("canvas");
+      overlay.className="nav-particle-flights";
+      overlay.setAttribute("aria-hidden","true");
+      document.body.appendChild(overlay);
+      let gpu=null, overlayCtx=null, bounds=null, ratio=1;
+      const vertices=new Float32Array(TOTAL*3);
+      function gpuRenderer(){
+        try{
+          const gl=overlay.getContext("webgl",{alpha:true,antialias:false,depth:false,stencil:false});
+          if(!gl)return null;
+          function shader(type,code){
+            const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);
+            if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error("navigation shader");
+            return sh;
+          }
+          const program=gl.createProgram();
+          gl.attachShader(program,shader(gl.VERTEX_SHADER,`
+            attribute vec3 bead; uniform vec2 size; uniform float pointSize;
+            varying float opacity; void main(){
+              gl_Position=vec4(bead.x/size.x*2.-1.,1.-bead.y/size.y*2.,0.,1.);
+              gl_PointSize=pointSize;opacity=bead.z;
+            }`));
+          gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
+            precision mediump float; varying float opacity; void main(){
+              float d=length(gl_PointCoord-vec2(.5));
+              float a=opacity*(1.-smoothstep(.30,.5,d));if(a<=0.)discard;
+              gl_FragColor=vec4(1.,1.,1.,a);
+            }`));
+          gl.linkProgram(program);
+          if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null;
+          gl.useProgram(program);
+          const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+          gl.bufferData(gl.ARRAY_BUFFER,vertices.byteLength,gl.DYNAMIC_DRAW);
+          const loc=gl.getAttribLocation(program,"bead");
+          gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
+          const us=gl.getUniformLocation(program,"size"),up=gl.getUniformLocation(program,"pointSize");
+          gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+          gl.clearColor(0,0,0,0);
+          return (count,w,h,dpr)=>{
+            gl.viewport(0,0,overlay.width,overlay.height);gl.clear(gl.COLOR_BUFFER_BIT);
+            if(!count)return;
+            gl.uniform2f(us,w,h);gl.uniform1f(up,Math.max(1,.55*dpr));
+            gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices.subarray(0,count*3));
+            gl.drawArrays(gl.POINTS,0,count);
+          };
+        }catch(_){return null;}
+      }
+      gpu=gpuRenderer();
+      if(!gpu){
+        // A context failure must never hide the native menu.
+        try{overlayCtx=overlay.getContext("2d");}catch(_){}
+      }
+      if(!gpu&&!overlayCtx){overlay.remove();return;}
+      function configureOverlay(){
+        const r=menu.getBoundingClientRect();
+        const margin=360;
+        const left=Math.max(0,Math.floor(r.left-margin)),top=Math.max(0,Math.floor(r.top-margin));
+        const right=Math.min(innerWidth,Math.ceil(r.right+margin)),bottom=Math.min(innerHeight,Math.ceil(r.bottom+margin));
+        const w=Math.max(1,right-left),h=Math.max(1,bottom-top),d=Math.min(devicePixelRatio||1,2);
+        if(bounds&&bounds.left===left&&bounds.top===top&&bounds.w===w&&bounds.h===h&&ratio===d)return;
+        bounds={left,top,w,h};ratio=d;
+        overlay.style.left=left+"px";overlay.style.top=top+"px";
+        overlay.style.width=w+"px";overlay.style.height=h+"px";
+        overlay.width=Math.ceil(w*d);overlay.height=Math.ceil(h*d);
+      }
+      function maskFor(el){
+        const r=el.getBoundingClientRect(),cs=getComputedStyle(el),d=3;
+        const w=r.width,h=r.height;
+        if(w<1||h<1)return null;
+        const c=document.createElement("canvas");
+        c.width=Math.ceil((w+2*PAD)*d);c.height=Math.ceil((h+2*PAD)*d);
+        const ctx=c.getContext("2d",{willReadFrequently:true});
+        if(!ctx)return null;
+        ctx.scale(d,d);
+        ctx.font=cs.fontStyle+" "+cs.fontWeight+" "+cs.fontSize+" "+cs.fontFamily;
+        const str=el.textContent.trim(),space=parseFloat(cs.letterSpacing)||0;
+        ctx.fillStyle="#fff";ctx.textBaseline="alphabetic";
+        const met=ctx.measureText(str);
+        const a=met.fontBoundingBoxAscent??parseFloat(cs.fontSize)*.8;
+        const b=met.fontBoundingBoxDescent??parseFloat(cs.fontSize)*.2;
+        const y=PAD+(h+a-b)/2;
+        if("letterSpacing" in ctx){
+          ctx.letterSpacing=space+"px";ctx.textAlign="center";
+          ctx.fillText(str,PAD+w/2,y);
+        }else{
+          const chars=Array.from(str),widths=chars.map(ch=>ctx.measureText(ch).width);
+          let x=PAD+(w-widths.reduce((sum,n)=>sum+n,0)-space*chars.length)/2;
+          ctx.textAlign="left";
+          for(let i=0;i<chars.length;i++){ctx.fillText(chars[i],x,y);x+=widths[i]+space;}
+        }
+        const image=ctx.getImageData(0,0,c.width,c.height),pixels=[];
+        let mass=0;
+        for(let i=0;i<image.data.length;i+=4)if(image.data[i+3]){
+          const alpha=image.data[i+3];pixels.push({id:i/4,alpha});mass+=alpha;
+        }
+        if(!mass)return null;
+        const view=document.createElement("canvas");
+        view.className="nav-particle-glyph";view.setAttribute("aria-hidden","true");
+        view.width=c.width;view.height=c.height;
+        view.style.width=(c.width/d)+"px";view.style.height=(c.height/d)+"px";
+        const vc=view.getContext("2d");if(!vc)return null;
+        return {el,w,h,d,c,ctx,image,pixels,mass,view,vc,grid:new Map(),
+          counts:new Uint16Array(c.width*c.height),away:new Uint16Array(c.width*c.height),
+          active:new Map(),dirty:true,bright:false};
+      }
+      function assign(field,n){
+        const {pixels,mass,c,d}=field, px=new Float32Array(n),py=new Float32Array(n),home=new Uint32Array(n);
+        field.px=px;field.py=py;field.home=home;
+        let index=0;
+        function bead(p){
+          if(index>=n)return;
+          const ix=p.id%c.width,iy=Math.floor(p.id/c.width);
+          px[index]=(ix+rand())/d-PAD;py[index]=(iy+rand())/d-PAD;
+          home[index]=p.id;field.counts[p.id]++;
+          const x=Math.floor(px[index]/CELL),y=Math.floor(py[index]/CELL),key=x+":"+y;
+          let cell=field.grid.get(key);if(!cell){cell=[];field.grid.set(key,cell);}
+          cell.push(index++);
+        }
+        // At least one bead per antialiased pixel; allocate the rest by alpha
+        // using a deterministic, evenly distributed cumulative sample.
+        if(n>=pixels.length)for(const p of pixels)bead(p);
+        const remaining=n-index;
+        let cursor=0,sum=pixels[0].alpha;
+        for(let k=0;k<remaining;k++){
+          const at=(k+.5)*mass/remaining;
+          while(cursor<pixels.length-1&&sum<at)sum+=pixels[++cursor].alpha;
+          bead(pixels[cursor]);
+        }
+      }
+      function paint(f){
+        const bright=f.el.matches(":hover,.active");
+        if(!f.dirty&&bright===f.bright)return;
+        f.bright=bright;f.dirty=false;
+        const data=f.image.data;
+        for(const p of f.pixels){
+          const j=p.id*4, count=f.counts[p.id];
+          data[j]=data[j+1]=bright?255:245;data[j+2]=bright?255:242;
+          data[j+3]=Math.round(p.alpha*(count?1-f.away[p.id]/count:1));
+        }
+        f.ctx.putImageData(f.image,0,0);
+        f.vc.clearRect(0,0,f.view.width,f.view.height);
+        if(bright){
+          f.vc.shadowColor="rgba(255,255,255,.64)";f.vc.shadowBlur=4*f.d;
+        }
+        f.vc.drawImage(f.c,0,0);
+        f.vc.shadowBlur=0;
+      }
+      function reset(){
+        if(frame)cancelAnimationFrame(frame);frame=0;flying=0;previous=null;
+        for(const f of fields){f.active.clear();f.away.fill(0);f.dirty=true;paint(f);}
+        overlay.style.display="none";
+      }
+      function restoreNative(){
+        reset();
+        for(const f of fields){
+          f.view.remove();f.el.classList.remove("nav-particle-text");
+          f.el.style.removeProperty("color");f.el.style.removeProperty("text-shadow");
+          f.el.style.removeProperty("-webkit-text-stroke");
+        }
+        fields=[];
+      }
+      function build(){
+        rebuildFrame=0;
+        if(!gpu&&!overlayCtx)return;
+        if(!menu.classList.contains("show")||reducedMotion.matches||!fine.matches){restoreNative();return;}
+        const next=labels.map(maskFor);
+        if(next.some(f=>!f)){restoreNative();return;}
+        restoreNative();seed=1159;
+        const totalMass=next.reduce((m,f)=>m+f.mass,0);
+        // Largest remainder allocation gives exactly 60,000 across all labels.
+        const quotas=next.map(f=>TOTAL*f.mass/totalMass),counts=quotas.map(Math.floor);
+        let extra=TOTAL-counts.reduce((a,b)=>a+b,0);
+        const order=quotas.map((q,i)=>i).sort((a,b)=>(quotas[b]-counts[b])-(quotas[a]-counts[a]));
+        for(let i=0;i<extra;i++)counts[order[i]]++;
+        fields=next;
+        for(let i=0;i<fields.length;i++){
+          const f=fields[i];assign(f,counts[i]);paint(f);
+          f.el.appendChild(f.view);f.el.classList.add("nav-particle-text");
+          f.el.style.setProperty("color","transparent","important");
+          f.el.style.setProperty("text-shadow","none","important");
+          f.el.style.setProperty("-webkit-text-stroke","0 transparent","important");
+        }
+        configureOverlay();
+      }
+      function scheduleBuild(){
+        if(rebuildFrame)cancelAnimationFrame(rebuildFrame);
+        rebuildFrame=requestAnimationFrame(build);
+      }
+      // Menu entry and selected font-weight changes preserve the native layout.
+      const observer=new MutationObserver(records=>{
+        if(records.some(r=>r.target===menu||labels.includes(r.target)&&
+          (String(r.oldValue||"").includes("active")!==r.target.classList.contains("active"))))scheduleBuild();
+      });
+      observer.observe(menu,{attributes:true,attributeFilter:["class"],attributeOldValue:true,subtree:true});
+      for(const el of labels){
+        el.addEventListener("pointerenter",()=>{const f=fields.find(f=>f.el===el);if(f)paint(f);});
+        el.addEventListener("pointerleave",()=>{const f=fields.find(f=>f.el===el);if(f)paint(f);});
+      }
+      window.addEventListener("resize",scheduleBuild,{passive:true});
+      fine.addEventListener("change",scheduleBuild);reducedMotion.addEventListener("change",scheduleBuild);
+      if(document.fonts)document.fonts.ready.then(scheduleBuild);
+      function nearest(x,y,a,b){
+        const dx=b.x-a.x,dy=b.y-a.y;
+        const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+        return [a.x+t*dx,a.y+t*dy];
+      }
+      function touch(f,i,p,a,b,energy,speed,now){
+        if(p&&p.flight)return;
+        const x=f.px[i]+(p?p.dx:0),y=f.py[i]+(p?p.dy:0);
+        const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+        let ox=x-(a.x+t*dx),oy=y-(a.y+t*dy),distance=Math.hypot(ox,oy);
+        if(distance>=BRUSH)return;
+        if(!p){
+          p={dx:0,dy:0,vx:0,vy:0,returnRate:.052+rand()*.040,drag:.73+rand()*.075,flight:null,hold:0};
+          f.active.set(i,p);f.away[f.home[i]]++;f.dirty=true;
+        }
+        if(distance<.01){ox=(rand()-.5)||1;oy=rand()-.5;}
+        const length=Math.hypot(ox,oy)||1,force=(1-distance/BRUSH)**1.5*10*energy;
+        p.vx+=ox/length*force;p.vy+=oy/length*force;
+        if(flying<MAX_FLIGHTS&&now>=p.hold&&distance<BRUSH*.8&&rand()<(.015+Math.min(.055,speed*.0012))){
+          const theta=Math.atan2(oy,ox),sign=rand()<.5?-1:1,orbit=rand()<.13;
+          p.flight={start:now,duration:2200+rand()*1750,x:p.dx,y:p.dy,
+            heading:theta+(rand()-.5)*.72,sweep:sign*(orbit?2.5+rand()*1.6:.55+rand()*1.65),
+            reach:132+rand()*145+energy*25};
+          p.vx=p.vy=0;flying++;
+        }
+      }
+      function brush(event){
+        if((event.pointerType!=="mouse"&&event.pointerType!=="pen")||!fields.length||!fine.matches||
+           reducedMotion.matches||channelStaticState.active||identity.running||document.hidden||window.tvLeaving)return;
+        const now=performance.now(),b={x:event.clientX,y:event.clientY};
+        const a=previous&&now-previous.time<150?previous:b;previous={...b,time:now};
+        const travel=Math.hypot(b.x-a.x,b.y-a.y);if(travel<.15)return;
+        const speed=travel*16.667/Math.max(8,now-(a.time??now-16.667)),energy=Math.min(2.7,.72+speed/23);
+        let touched=false;
+        for(const f of fields){
+          const r=f.el.getBoundingClientRect(),la={x:a.x-r.left,y:a.y-r.top},lb={x:b.x-r.left,y:b.y-r.top};
+          const x0=Math.min(la.x,lb.x)-BRUSH,x1=Math.max(la.x,lb.x)+BRUSH;
+          const y0=Math.min(la.y,lb.y)-BRUSH,y1=Math.max(la.y,lb.y)+BRUSH;
+          // Already moving beads can be intercepted again, just like the coin.
+          for(const [i,p] of f.active)touch(f,i,p,la,lb,energy,speed,now);
+          if(x1<0||x0>f.w||y1<0||y0>f.h)continue;
+          const minX=Math.max(-1,Math.floor(x0/CELL)),maxX=Math.min(Math.ceil(f.w/CELL),Math.floor(x1/CELL));
+          const minY=Math.max(-1,Math.floor(y0/CELL)),maxY=Math.min(Math.ceil(f.h/CELL),Math.floor(y1/CELL));
+          for(let iy=minY;iy<=maxY;iy++)for(let ix=minX;ix<=maxX;ix++){
+            const cell=f.grid.get(ix+":"+iy);if(!cell)continue;
+            for(const i of cell)if(!f.active.has(i))touch(f,i,null,la,lb,energy,speed,now);
+          }
+          if(f.active.size)touched=true;
+        }
+        if(touched&&!frame){lastFrame=now;frame=requestAnimationFrame(draw);}
+      }
+      function draw(now){
+        frame=0;
+        if(document.hidden||!fields.length||reducedMotion.matches||channelStaticState.active||identity.running||window.tvLeaving){reset();return;}
+        configureOverlay();
+        const dt=clamp((now-lastFrame)/16.667,.3,2);lastFrame=now;
+        let count=0,remaining=0;
+        for(const f of fields){
+          const r=f.el.getBoundingClientRect();
+          for(const [i,p] of f.active){
+            if(p.flight){
+              const q=p.flight,t=clamp((now-q.start)/q.duration,0,1);
+              if(t>=1){flying--;p.flight=null;p.dx=p.dy=p.vx=p.vy=0;p.hold=now+160;}
+              else{
+                const ease=t*t*(3-2*t),radial=Math.sin(Math.PI*(t+.17*Math.sin(Math.PI*t)));
+                const heading=q.heading+q.sweep*ease,reach=q.reach*radial;
+                p.dx=q.x*(1-ease)+Math.cos(heading)*reach;p.dy=q.y*(1-ease)+Math.sin(heading)*reach;
+              }
+            }else{
+              const damping=Math.pow(p.drag,dt);
+              p.vx=(p.vx-p.dx*p.returnRate*dt)*damping;p.vy=(p.vy-p.dy*p.returnRate*dt)*damping;
+              p.dx=clamp(p.dx+p.vx*dt,-80,80);p.dy=clamp(p.dy+p.vy*dt,-80,80);
+            }
+            if(!p.flight&&Math.abs(p.dx)+Math.abs(p.dy)+Math.abs(p.vx)+Math.abs(p.vy)<.025){
+              f.active.delete(i);f.away[f.home[i]]--;f.dirty=true;continue;
+            }
+            remaining++;
+            const home=f.home[i];
+            vertices[count*3]=r.left+f.px[i]+p.dx-bounds.left;
+            vertices[count*3+1]=r.top+f.py[i]+p.dy-bounds.top;
+            // Escaping beads remain visible; local beads are faint individually
+            // so their combined brightness matches the compact resting glyph.
+            vertices[count*3+2]=p.flight?.72:Math.min(.65,.13+2/Math.max(1,f.counts[home]));
+            count++;
+          }
+          paint(f);
+        }
+        overlay.style.display=count?"block":"none";
+        if(gpu)gpu(count,bounds.w,bounds.h,ratio);
+        else{
+          overlayCtx.setTransform(ratio,0,0,ratio,0,0);overlayCtx.clearRect(0,0,bounds.w,bounds.h);
+          overlayCtx.fillStyle="#fff";
+          for(let i=0;i<count;i++){overlayCtx.globalAlpha=vertices[i*3+2];overlayCtx.fillRect(vertices[i*3],vertices[i*3+1],.48,.48);}
+          overlayCtx.globalAlpha=1;
+        }
+        if(remaining)frame=requestAnimationFrame(draw);
+      }
+      document.addEventListener("pointermove",brush,{passive:true});
+      document.addEventListener("pointerleave",()=>{previous=null;});
+      window.addEventListener("blur",()=>{previous=null;});
+      document.addEventListener("visibilitychange",()=>{if(document.hidden)reset();});
+      overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();restoreNative();gpu=null;});
+      scheduleBuild();
     })();
 
   </script>
