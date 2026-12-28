@@ -11843,6 +11843,31 @@
           }
         }catch(_){}
       }
+      // Level 4: a round ceramic knock; level 5: a tiny metallic switch;
+      // level 6: a muted low electronic pulse. All share the site's mute control.
+      function tierTone(level){
+        if(!allowed()||!context||context.state!=="running"||!output)return;
+        const t=context.currentTime;
+        if(t-lastTime<.021)return;lastTime=t;
+        const partials=level===4?
+          [[390,360,.065,.094,"sine"],[1080,1040,.028,.052,"sine"],[2110,2050,.008,.019,"sine"]]:
+          level===5?
+          [[4350,4040,.043,.013,"sine"],[1870,1760,.035,.027,"sine"],[3260,3260,.009,.009,"triangle"]]:
+          [[245,148,.075,.082,"sine"],[490,290,.013,.044,"triangle"]];
+        try{
+          for(const [from,to,peak,duration,type] of partials){
+            const tone=context.createOscillator(),gain=context.createGain();
+            tone.type=type;tone.frequency.setValueAtTime(from,t);
+            if(to!==from)tone.frequency.exponentialRampToValueAtTime(to,t+duration-.001);
+            gain.gain.setValueAtTime(.0001,t);
+            gain.gain.exponentialRampToValueAtTime(peak,t+Math.min(.003,duration*.18));
+            gain.gain.exponentialRampToValueAtTime(.0001,t+duration-.001);
+            tone.connect(gain);gain.connect(output);
+            tone.onended=()=>{tone.disconnect();gain.disconnect();};
+            tone.start(t);tone.stop(t+duration);
+          }
+        }catch(_){}
+      }
       document.addEventListener("pointerover",event=>{
         if(event.pointerType!=="mouse" && event.pointerType!=="pen")return;
         const target=controlAt(event.target);
@@ -11850,7 +11875,10 @@
         lastTarget=target;
         if(target&&!target.matches(".script-symbols,.watch-emoji-button,.subscribe-mailbox-button")){
           if(target.matches(".menu button,.menu a.tv-nav"))navigationChirp();
-          else if(target.matches(".script-title,.script-description-trigger"))scriptWoodTap();
+          else if(target.matches(".script-title,.watch-title,.about-trigger,.contact-address"))scriptWoodTap();
+          else if(target.matches(".script-description-trigger"))tierTone(4);
+          else if(target.matches("#watch-description a[href],#watch-description button:not(.watch-emoji-button),.previous-months"))tierTone(5);
+          else if(target.matches(".month-button"))tierTone(6);
           else tick();
         }
       },{passive:true,capture:true});
