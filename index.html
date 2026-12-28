@@ -3091,8 +3091,11 @@
     .menu .nav-particle-glyph {
       position:absolute;left:-6px;top:-6px;pointer-events:none;display:block;
     }
-    .menu button.active {text-decoration-color:#fff !important;}
-    .menu .nav-particle-text:hover {text-decoration-color:#fff !important;}
+    .menu .nav-particle-text::after {
+      content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;
+      background:#fff;pointer-events:none;opacity:0;
+    }
+    .menu .nav-particle-text:is(:hover,.active)::after {opacity:1;}
     .nav-particle-flights {
       position:fixed;z-index:51;pointer-events:none;display:none;
     }
@@ -11918,7 +11921,7 @@
         overlay.width=Math.ceil(w*d);overlay.height=Math.ceil(h*d);
       }
       function maskFor(el){
-        const r=el.getBoundingClientRect(),cs=getComputedStyle(el),d=3;
+        const r=el.getBoundingClientRect(),cs=getComputedStyle(el),d=Math.max(1,Math.min(2,devicePixelRatio||1));
         const w=r.width,h=r.height;
         if(w<1||h<1)return null;
         const c=document.createElement("canvas");
@@ -12009,7 +12012,7 @@
         for(const f of fields){
           f.view.remove();f.el.classList.remove("nav-particle-text");
           f.el.style.removeProperty("color");f.el.style.removeProperty("text-shadow");
-          f.el.style.removeProperty("-webkit-text-stroke");
+          f.el.style.removeProperty("-webkit-text-stroke");f.el.style.removeProperty("text-decoration");
         }
         fields=[];
       }
@@ -12033,6 +12036,7 @@
           f.el.style.setProperty("color","transparent","important");
           f.el.style.setProperty("text-shadow","none","important");
           f.el.style.setProperty("-webkit-text-stroke","0 transparent","important");
+          f.el.style.setProperty("text-decoration","none","important");
         }
         configureOverlay();
       }
