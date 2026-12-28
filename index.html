@@ -10633,6 +10633,105 @@
         if (ctx) mountCanvas();
         else coin.classList.remove("coin-slicing");
       });
+
+      // Procedural microbead foley. A browser gesture unlocks Web Audio;
+      // pointer movement itself never requires a click. The existing site
+      // sound control also mutes these very quiet effects.
+      const particleSound = (() => {
+        let ac = null, master = null, noise = null, unavailable = false;
+        let lastGrain = -Infinity, lastTick = -Infinity;
+        const limit = (v,min,max) => Math.max(min,Math.min(max,v));
+        const allowed = () => !audio.muted && !(siteEntered && audio.paused) &&
+          !window.tvLeaving && !document.hidden;
+        function syncVolume() {
+          if (!ac || !master) return;
+          master.gain.setTargetAtTime(allowed() ? .58 : 0,ac.currentTime,.018);
+        }
+        function unlock(event) {
+          if (event.isTrusted === false || unavailable) return;
+          try {
+            if (!ac) {
+              const AudioAPI = window.AudioContext || window.webkitAudioContext;
+              if (!AudioAPI) { unavailable=true; return; }
+              ac = new AudioAPI();
+              master = ac.createGain();
+              master.gain.value = allowed() ? .58 : 0;
+              master.connect(ac.destination);
+              noise = ac.createBuffer(1,Math.ceil(ac.sampleRate*.36),ac.sampleRate);
+              const samples = noise.getChannelData(0);
+              for (let i=0;i<samples.length;i++) samples[i]=Math.random()*2-1;
+            }
+            if (ac.state === "suspended") ac.resume().catch(() => {});
+            syncVolume();
+          } catch (_) { unavailable=true; }
+        }
+        document.addEventListener("pointerdown",unlock,{passive:true,capture:true});
+        document.addEventListener("keydown",unlock,{capture:true});
+        audio.addEventListener("volumechange",syncVolume);
+        audio.addEventListener("pause",syncVolume);
+        audio.addEventListener("play",syncVolume);
+        document.addEventListener("visibilitychange",syncVolume);
+        function ready() {
+          return ac && ac.state==="running" && master && noise && allowed();
+        }
+        function grain({when,duration,frequency,amount,pan,endPan,q=.85}) {
+          if (!ready()) return;
+          try {
+            const source=ac.createBufferSource(), filter=ac.createBiquadFilter(), envelope=ac.createGain();
+            source.buffer=noise;
+            filter.type="bandpass";
+            filter.frequency.setValueAtTime(frequency,when);
+            filter.Q.value=q;
+            envelope.gain.setValueAtTime(.0001,when);
+            const attack=Math.min(.004,duration*.22);
+            envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,amount),when+attack);
+            envelope.gain.exponentialRampToValueAtTime(.0001,when+duration);
+            source.connect(filter);
+            filter.connect(envelope);
+            let stereo=null;
+            if(typeof ac.createStereoPanner==="function") {
+              stereo=ac.createStereoPanner();
+              stereo.pan.setValueAtTime(limit(pan,-.92,.92),when);
+              stereo.pan.linearRampToValueAtTime(limit(endPan,-.92,.92),when+duration);
+              envelope.connect(stereo);
+              stereo.connect(master);
+            } else envelope.connect(master);
+            source.onended=() => {
+              source.disconnect(); filter.disconnect(); envelope.disconnect();
+              if(stereo) stereo.disconnect();
+            };
+            source.start(when,Math.random()*.16,duration+.012);
+          } catch (_) { /* Sound is optional; never interrupt the coin. */ }
+        }
+        function sweep(speed,startPan,endPan) {
+          if (!ready() || speed<.8) return;
+          const now=ac.currentTime, intensity=limit(speed/48,0,1);
+          const interval=.046-intensity*.022;
+          if(now-lastGrain<interval) return;
+          lastGrain=now;
+          // A slow brush is soft sand; acceleration brightens the filtered
+          // noise into a short static crackle with an audible stereo glide.
+          grain({when:now,duration:.044-intensity*.016,
+            frequency:1250+intensity*3400+Math.random()*180,
+            amount:.026+intensity*.077,
+            pan:startPan,endPan,q:.65+intensity*.7});
+        }
+        function escape(flight) {
+          if(!ready()) return;
+          const now=ac.currentTime;
+          if(now-lastTick<.115) return;
+          lastTick=now;
+          const p0=limit(flight.x/75,-.8,.8);
+          const direction=Math.cos(flight.heading);
+          const p1=limit(p0+direction*.6,-.92,.92);
+          grain({when:now+.022,duration:.018,frequency:4300+Math.random()*500,
+            amount:.026,pan:p0,endPan:p1,q:1.7});
+          grain({when:now+.13,duration:.013,frequency:3300+Math.random()*350,
+            amount:.010,pan:p1,endPan:limit(p1+direction*.2,-.92,.92),q:1.5});
+        }
+        return {sweep,escape};
+      })();
+
       function reset() {
         if (active) {
           for (const p of points) {
@@ -10683,6 +10782,7 @@
         const travel = Math.hypot(b.x-a.x,b.y-a.y);
         const speed = travel*16.667/Math.max(8, now-(a.time ?? now-16.667));
         const energy = Math.min(2.7,.72+speed/23);
+        particleSound.sweep(speed,(a.x-cx)/69,(b.x-cx)/69);
         segments.push({ a, b, speed, energy });
         if (segments.length > 12) segments.shift();
       }, { passive: true });
@@ -10773,6 +10873,7 @@
                   sweep:sign*(orbit?2.5+random()*1.6:.55+random()*1.65),
                   reach:132+random()*145+stroke.energy*25
                 };
+                particleSound.escape(p.flight);
                 p.vx=p.vy=0;
                 remainingFlights++;
                 break;
