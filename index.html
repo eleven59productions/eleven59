@@ -11847,7 +11847,7 @@
     (() => {
       const menu=document.getElementById("menu");
       const labels=Array.from(menu.querySelectorAll("button,a.tv-nav"));
-      const TOTAL=60000, PAD=6, CELL=4, BRUSH=3.4, MAX_FLIGHTS=64;
+      const TOTAL=60000, PAD=6, CELL=4, BRUSH=1.65, MAX_FLIGHTS=64;
       const fine=matchMedia("(any-hover:hover) and (any-pointer:fine)");
       let fields=[], previous=null, seed=1159, frame=0, rebuildFrame=0, lastFrame=0, flying=0;
       const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -12069,7 +12069,7 @@
           f.active.set(i,p);f.away[f.home[i]]++;f.dirty=true;
         }
         if(distance<.01){ox=(rand()-.5)||1;oy=rand()-.5;}
-        const length=Math.hypot(ox,oy)||1,force=(1-distance/BRUSH)**1.5*10*energy;
+        const length=Math.hypot(ox,oy)||1,force=(1-distance/BRUSH)**1.5*10*energy*(BRUSH/17);
         p.vx+=ox/length*force;p.vy+=oy/length*force;
         if(flying<MAX_FLIGHTS&&now>=p.hold&&distance<BRUSH*.8&&rand()<(.015+Math.min(.055,speed*.0012))){
           const theta=Math.atan2(oy,ox),sign=rand()<.5?-1:1,orbit=rand()<.13;
@@ -12135,7 +12135,7 @@
             vertices[count*3+1]=r.top+f.py[i]+p.dy-bounds.top;
             // Escaping beads remain visible; local beads are faint individually
             // so their combined brightness matches the compact resting glyph.
-            vertices[count*3+2]=p.flight?.72:Math.min(.65,.13+2/Math.max(1,f.counts[home]));
+            vertices[count*3+2]=p.flight?.72:Math.min(.28,.035+.65/Math.max(1,f.counts[home]));
             count++;
           }
           paint(f);
