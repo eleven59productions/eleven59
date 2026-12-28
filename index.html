@@ -10427,16 +10427,11 @@
     ========================================================= */
 
 
-    // The home coin is solid at rest. A brief particle simulation takes over
-    // only while a mouse stroke intersects it; the original logo and controls
-    // remain in the DOM and retain their normal click/keyboard behavior.
+    // The coin is always made of microbeads. Cursor strokes disperse them,
+    // while the original logo keeps its normal click/keyboard behavior.
     const coinSlice = (() => {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d", { alpha: true });
-      if (!ctx) return { draw() {} };
-      canvas.setAttribute("aria-hidden", "true");
-      canvas.style.cssText = "position:fixed;pointer-events:none;z-index:0;display:none;";
-      document.body.insertBefore(canvas, document.querySelector(".center"));
+      let canvas = document.createElement("canvas");
+      let ctx = null;
 
       // Sample the same typography as the DOM logo into a high-resolution
       // alpha mask, then assign white beads to the glyphs themselves.
@@ -10497,10 +10492,131 @@
       const segments = [];
       let previous = null, active = false, lastStroke = 0, lastFrame = 0, dpr = 0;
       const size = 300;
+
+      // Use GPU point sprites for continuous rotation; the Canvas2D path
+      // remains available on devices without usable WebGL.
+      function createGpuRenderer() {
+        try {
+          const gl = canvas.getContext("webgl", {
+            alpha: true, antialias: false, depth: false, stencil: false
+          });
+          if (!gl) return null;
+          const vertex = `
+            attribute vec3 aPosition;
+            attribute vec3 aColor;
+            attribute vec2 aOffset;
+            uniform vec2 uRotation;
+            uniform float uScale;
+            uniform float uPointSize;
+            varying vec3 vColor;
+            void main() {
+              float depth = (-aPosition.x*uRotation.y + aPosition.z*uRotation.x)*uScale;
+              float k = 1400.0/(1400.0-depth);
+              vec2 projected = vec2(aPosition.x*uRotation.x+aPosition.z*uRotation.y, aPosition.y)*uScale*k;
+              vec2 p = projected+aOffset;
+              gl_Position = vec4(p.x/150.0, -p.y/150.0, 0.0, 1.0);
+              gl_PointSize = uPointSize;
+              vColor = aColor;
+            }`;
+          const fragment = `
+            precision mediump float;
+            varying vec3 vColor;
+            void main() {
+              float d = length(gl_PointCoord-vec2(0.5));
+              float alpha = 1.0-smoothstep(0.32,0.5,d);
+              if (alpha <= 0.0) discard;
+              gl_FragColor = vec4(vColor,alpha);
+            }`;
+          function shader(type, source) {
+            const sh = gl.createShader(type);
+            gl.shaderSource(sh, source);
+            gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) throw Error("coin shader");
+            return sh;
+          }
+          const program = gl.createProgram();
+          gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));
+          gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));
+          gl.linkProgram(program);
+          if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
+          gl.useProgram(program);
+          const ordered = buckets.flat();
+          const vertices = new Float32Array(ordered.length*6);
+          const offsets = new Float32Array(ordered.length*2);
+          ordered.forEach((p,i) => {
+            const rgb = parseInt(palette[p.tint].slice(1),16);
+            vertices.set([p.x,p.y,p.z,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],i*6);
+          });
+          const geometry = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER,geometry);
+          gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+          for (const [name,offset] of [["aPosition",0],["aColor",12]]) {
+            const location = gl.getAttribLocation(program,name);
+            gl.enableVertexAttribArray(location);
+            gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
+          }
+          const offsetBuffer = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER,offsetBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER,offsets,gl.DYNAMIC_DRAW);
+          const location = gl.getAttribLocation(program,"aOffset");
+          gl.enableVertexAttribArray(location);
+          gl.vertexAttribPointer(location,2,gl.FLOAT,false,0,0);
+          const rotationUniform = gl.getUniformLocation(program,"uRotation");
+          const scaleUniform = gl.getUniformLocation(program,"uScale");
+          const pointUniform = gl.getUniformLocation(program,"uPointSize");
+          gl.enable(gl.BLEND);
+          gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+          gl.clearColor(0,0,0,0);
+          let hadOffsets = false;
+          return {
+            draw(c,s,scale,ratio,active) {
+              if (active || hadOffsets) {
+                if (active) {
+                  for (let i=0;i<ordered.length;i++) {
+                    offsets[i*2]=ordered[i].dx;
+                    offsets[i*2+1]=ordered[i].dy;
+                  }
+                } else offsets.fill(0);
+                gl.bindBuffer(gl.ARRAY_BUFFER,offsetBuffer);
+                gl.bufferSubData(gl.ARRAY_BUFFER,0,offsets);
+              }
+              hadOffsets=active;
+              gl.viewport(0,0,canvas.width,canvas.height);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.uniform2f(rotationUniform,c,s);
+              gl.uniform1f(scaleUniform,scale);
+              gl.uniform1f(pointUniform,Math.max(1,1.32*scale*ratio));
+              gl.drawArrays(gl.POINTS,0,ordered.length);
+            }
+          };
+        } catch (_) {
+          return null;
+        }
+      }
+      let gpu = createGpuRenderer();
+      if (!gpu) {
+        canvas = document.createElement("canvas");
+        ctx = canvas.getContext("2d", { alpha: true });
+        if (!ctx) return { draw() {} };
+      }
+      function mountCanvas() {
+        canvas.setAttribute("aria-hidden","true");
+        canvas.style.cssText = "position:fixed;pointer-events:none;z-index:0;display:none;";
+        document.body.insertBefore(canvas, document.querySelector(".center"));
+      }
+      mountCanvas();
+      if (gpu) canvas.addEventListener("webglcontextlost", () => {
+        const old = canvas;
+        canvas = document.createElement("canvas");
+        ctx = canvas.getContext("2d", { alpha: true });
+        gpu = null;
+        old.remove();
+        dpr = 0;
+        if (ctx) mountCanvas();
+        else coin.classList.remove("coin-slicing");
+      });
       function reset() {
         if (active) {
-          coin.classList.remove("coin-slicing");
-          canvas.style.display = "none";
           for (const p of points) p.dx = p.dy = p.vx = p.vy = 0;
         }
         active = false;
@@ -10548,12 +10664,13 @@
       document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
       document.addEventListener("pointerleave", () => { previous = null; });
       function draw(now, angle) {
-        if (!active) return;
-        if (reducedMotion.matches || channelStaticState.active || identity.running ||
-            now - lastStroke > 1450 || document.hidden) { reset(); return; }
+        if (!gpu && !ctx) return;
+        if (document.hidden) { reset(); return; }
+        if (active && (reducedMotion.matches || channelStaticState.active || identity.running ||
+            now - lastStroke > 1450)) reset();
         const rect = coin.getBoundingClientRect();
         const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-        if (rect.height < 1) { reset(); return; }
+        if (rect.height < 1) { reset(); canvas.style.display = "none"; return; }
         const scale = coin.offsetWidth / 138;
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
         if (ratio !== dpr) {
@@ -10567,14 +10684,14 @@
         canvas.style.top = (cy - size / 2) + "px";
         canvas.style.display = "block";
         coin.classList.add("coin-slicing");
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, size, size);
         const rad = angle * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
         const dt = Math.max(.3, Math.min(2, (now - lastFrame) / 16.667));
         lastFrame = now;
         const strokes = segments.splice(0);
         const radius = 17 * scale;
-        for (const p of points) {
+        // The exact same field is drawn at rest and while displaced. GPU
+        // frames only need CPU simulation while particles are in motion.
+        if (active || !gpu) for (const p of points) {
           const depth = (-p.x * s + p.z * c) * scale;
           const perspective = 1400 / (1400 - depth);
           const bx = (p.x*c + p.z*s) * scale * perspective;
@@ -10590,16 +10707,25 @@
             const force = (1 - distance/radius) ** 1.5 * 9;
             p.vx += (ox/length)*force; p.vy += (oy/length)*force;
           }
-          p.vx = (p.vx-p.dx*.071*dt)*Math.pow(.76,dt);
-          p.vy = (p.vy-p.dy*.071*dt)*Math.pow(.76,dt);
-          p.dx = Math.max(-60,Math.min(60,p.dx+p.vx*dt));
-          p.dy = Math.max(-60,Math.min(60,p.dy+p.vy*dt));
+          if (active) {
+            const damping = Math.pow(.76,dt);
+            p.vx = (p.vx-p.dx*.071*dt)*damping;
+            p.vy = (p.vy-p.dy*.071*dt)*damping;
+            p.dx = Math.max(-60,Math.min(60,p.dx+p.vx*dt));
+            p.dy = Math.max(-60,Math.min(60,p.dy+p.vy*dt));
+          }
           p.sx = size/2+bx+p.dx;
           p.sy = size/2+by+p.dy;
         }
         // Over thirteen thousand tiny round beads, drawn in six batched paths,
         // with no separate per-particle DOM or animation objects.
-        const bead = .76 * scale;
+        if (gpu) {
+          gpu.draw(c,s,scale,dpr,active);
+          return;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size, size);
+        const bead = .66 * scale;
         for (let i = 0; i < palette.length; i++) {
           ctx.fillStyle = palette[i];
           ctx.beginPath();
