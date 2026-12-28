@@ -3041,6 +3041,39 @@
 @media(max-width:700px){.menu .tv-nav{font-size:8px;letter-spacing:1.2px;}}
 @media(max-width:390px){.menu .tv-nav{font-size:7.4px;letter-spacing:.9px;}}
 #tv-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}#tv-transition.active{opacity:1;pointer-events:auto}
+
+    /* Site-wide hover feedback: visual changes only, no layout or click changes. */
+    @media (hover:hover) and (pointer:fine) {
+      :is(a[href], button, [role="button"], [role="link"], [onclick], summary):not(:disabled):not([aria-disabled="true"]):not(.channel-static):not(.identity-overlay):not(.goal-overlay):hover {
+        color: #fff !important;
+        opacity: 1 !important;
+        text-decoration: underline !important;
+        text-decoration-thickness: 1px !important;
+        text-underline-offset: 3px !important;
+        text-shadow: 0 0 4px rgba(255,255,255,.52);
+      }
+      .top-bar.show:has(.top-trigger.ready:hover) { opacity: 1; }
+      :is(.panel a,.script-title,.watch-title,.about-trigger,.contact-address):hover {
+        border-bottom-color: transparent !important;
+      }
+      .contact-form label:hover > span { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+      :is(.white-red,.white-black) :is(a[href],button,[role="button"],[onclick]):not(:disabled):hover {
+        text-shadow: 0 0 2px #555, 0 0 5px #555;
+        -webkit-text-stroke: .25px #555;
+      }
+      :is(.script-symbols,.watch-emoji-button,.subscribe-mailbox-button):hover {
+        filter: brightness(1.18) drop-shadow(0 0 3px rgba(255,255,255,.5));
+      }
+      .logo.coin-slicing:not([aria-disabled="true"]):hover {
+        outline: 1px solid rgba(255,255,255,.65);
+        outline-offset: 3px;
+      }
+      :is(input:not([type="hidden"]),textarea,select):not(:disabled):hover {
+        border-color: #fff !important;
+        box-shadow: 0 0 5px rgba(255,255,255,.28);
+      }
+    }
+
 </style>
 </head>
 
@@ -11696,6 +11729,71 @@
       renderMonthNavigation();
     }
 
+
+  
+    /* Site-wide hover tick. Delegation includes links and controls added later. */
+    (() => {
+      const targetSelector = 'a[href],button,[role="button"],[role="link"],[onclick],summary,input:not([type="hidden"]),textarea,select,label,.identity-overlay,.goal-overlay';
+      const AudioAPI = window.AudioContext || window.webkitAudioContext;
+      let context=null, buffer=null, output=null, lastTarget=null, lastTime=-Infinity;
+      const allowed=()=>!audio.muted && !window.tvLeaving && !document.hidden;
+      function unlock(){
+        if(!AudioAPI || !allowed())return;
+        try{
+          if(!context){
+            context=new AudioAPI();
+            output=context.createGain();
+            output.gain.value=.65;
+            output.connect(context.destination);
+            buffer=context.createBuffer(1,Math.ceil(context.sampleRate*.055),context.sampleRate);
+            const samples=buffer.getChannelData(0);
+            for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+          }
+          if(context.state==="suspended")context.resume().catch(()=>{});
+        }catch(_){}
+      }
+      document.addEventListener("pointerdown",unlock,{capture:true,passive:true});
+      document.addEventListener("keydown",unlock,{capture:true});
+      function controlAt(node){
+        if(!(node instanceof Element))return null;
+        const element=node.closest(targetSelector);
+        if(!element || element.matches(':disabled,[aria-disabled="true"]') ||
+           element.closest('[inert]'))return null;
+        return element;
+      }
+      function tick(){
+        if(!allowed() || !context || context.state!=="running" || !buffer || !output)return;
+        const t=context.currentTime;
+        if(t-lastTime<.021)return;
+        lastTime=t;
+        try{
+          const source=context.createBufferSource(), filter=context.createBiquadFilter(), gain=context.createGain();
+          source.buffer=buffer;
+          filter.type="bandpass";filter.frequency.value=2200;filter.Q.value=.9;
+          gain.gain.setValueAtTime(.0001,t);
+          gain.gain.exponentialRampToValueAtTime(.14,t+.003);
+          gain.gain.exponentialRampToValueAtTime(.0001,t+.05);
+          source.connect(filter);filter.connect(gain);gain.connect(output);
+          source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+          source.start(t);source.stop(t+.055);
+        }catch(_){}
+      }
+      document.addEventListener("pointerover",event=>{
+        if(event.pointerType!=="mouse" && event.pointerType!=="pen")return;
+        const target=controlAt(event.target);
+        if(target===lastTarget)return;
+        lastTarget=target;
+        if(target)tick();
+      },{passive:true,capture:true});
+      document.addEventListener("pointerout",event=>{
+        if(event.pointerType!=="mouse" && event.pointerType!=="pen")return;
+        if(!event.relatedTarget)lastTarget=null;
+      },{passive:true,capture:true});
+      window.addEventListener("blur",()=>{lastTarget=null;});
+      audio.addEventListener("volumechange",()=>{
+        if(output&&context)output.gain.setTargetAtTime(allowed()?.65:0,context.currentTime,.008);
+      });
+    })();
 
   </script>
 
