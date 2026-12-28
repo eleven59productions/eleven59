@@ -10497,7 +10497,16 @@
       const finePointer = matchMedia("(any-hover: hover) and (any-pointer: fine)");
       const segments = [];
       let previous = null, active = false, lastStroke = 0, lastFrame = 0, dpr = 0;
-      const size = 300;
+      const idleSize = 300, flightSize = 900;
+      let size = idleSize, waves = [], inFlight = 0, lastWave = -Infinity;
+      const maxFlights = 64;
+      for (const p of points) {
+        p.flight = null;
+        p.hold = 0;
+        p.returnRate = .052 + random()*.040;
+        p.drag = .73 + random()*.075;
+        p.rx = p.ry = 0;
+      }
 
       // Use GPU point sprites for continuous rotation; the Canvas2D path
       // remains available on devices without usable WebGL.
@@ -10514,13 +10523,14 @@
             uniform vec2 uRotation;
             uniform float uScale;
             uniform float uPointSize;
+            uniform float uHalfSize;
             varying vec3 vColor;
             void main() {
               float depth = (-aPosition.x*uRotation.y + aPosition.z*uRotation.x)*uScale;
               float k = 1400.0/(1400.0-depth);
               vec2 projected = vec2(aPosition.x*uRotation.x+aPosition.z*uRotation.y, aPosition.y)*uScale*k;
               vec2 p = projected+aOffset;
-              gl_Position = vec4(p.x/150.0, -p.y/150.0, 0.0, 1.0);
+              gl_Position = vec4(p.x/uHalfSize, -p.y/uHalfSize, 0.0, 1.0);
               gl_PointSize = uPointSize;
               vColor = aColor;
             }`;
@@ -10570,6 +10580,7 @@
           const rotationUniform = gl.getUniformLocation(program,"uRotation");
           const scaleUniform = gl.getUniformLocation(program,"uScale");
           const pointUniform = gl.getUniformLocation(program,"uPointSize");
+          const halfSizeUniform = gl.getUniformLocation(program,"uHalfSize");
           gl.enable(gl.BLEND);
           gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
           gl.clearColor(0,0,0,0);
@@ -10579,8 +10590,8 @@
               if (active || hadOffsets) {
                 if (active) {
                   for (let i=0;i<ordered.length;i++) {
-                    offsets[i*2]=ordered[i].dx;
-                    offsets[i*2+1]=ordered[i].dy;
+                    offsets[i*2]=ordered[i].rx;
+                    offsets[i*2+1]=ordered[i].ry;
                   }
                 } else offsets.fill(0);
                 gl.bindBuffer(gl.ARRAY_BUFFER,offsetBuffer);
@@ -10592,6 +10603,7 @@
               gl.uniform2f(rotationUniform,c,s);
               gl.uniform1f(scaleUniform,scale);
               gl.uniform1f(pointUniform,Math.max(1,1.7*scale*ratio));
+              gl.uniform1f(halfSizeUniform,size/2);
               gl.drawArrays(gl.POINTS,0,ordered.length);
             }
           };
@@ -10623,7 +10635,13 @@
       });
       function reset() {
         if (active) {
-          for (const p of points) p.dx = p.dy = p.vx = p.vy = 0;
+          for (const p of points) {
+            p.dx = p.dy = p.vx = p.vy = p.rx = p.ry = 0;
+            p.flight = null;
+            p.hold = 0;
+          }
+          inFlight = 0;
+          waves.length = 0;
         }
         active = false;
         segments.length = 0;
@@ -10649,13 +10667,13 @@
         // Check the swept stroke, not just its final pixel, so fast mouse
         // passes split the sphere field even if they skip over the element.
         const steps = Math.max(1, Math.min(48, Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/7)));
-        let hits = false;
+        let hits = false, hitX = 0, hitY = 0;
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
           const x = a.x + (b.x-a.x)*t, y = a.y + (b.y-a.y)*t;
           if (((x-cx)/(r.width/2+2))**2 + ((y-cy)/(r.height/2+2))**2 > 1) continue;
           const hit = document.elementFromPoint(x, y);
-          if (hit && (hit === coin || coin.contains(hit))) { hits = true; break; }
+          if (hit && (hit === coin || coin.contains(hit))) { hits = true; hitX = x; hitY = y; break; }
         }
         if (!hits) return;
         if (!active) {
@@ -10663,23 +10681,35 @@
           lastFrame = now;
         }
         lastStroke = now;
-        segments.push({ a, b });
+        const travel = Math.hypot(b.x-a.x,b.y-a.y);
+        const speed = travel*16.667/Math.max(8, now-(a.time ?? now-16.667));
+        const energy = Math.min(2.7,.72+speed/23);
+        segments.push({ a, b, speed, energy });
+        // A fast slice leaves a traveling elastic wave behind it. Its
+        // expanding front disturbs neighboring beads across the whole disc.
+        if (speed > 8 && now-lastWave > 48) {
+          waves.push({ x: hitX-cx, y: hitY-cy, start: now, power: energy });
+          lastWave = now;
+          if (waves.length > 5) waves.shift();
+        }
         if (segments.length > 12) segments.shift();
       }, { passive: true });
-      window.addEventListener("blur", reset);
+      window.addEventListener("blur", () => { previous = null; });
       document.addEventListener("visibilitychange", () => { if (document.hidden) reset(); });
       document.addEventListener("pointerleave", () => { previous = null; });
       function draw(now, angle) {
         if (!gpu && !ctx) return;
         if (document.hidden) { reset(); return; }
         if (active && (reducedMotion.matches || channelStaticState.active || identity.running ||
-            now - lastStroke > 1450)) reset();
+            (now-lastStroke > 1600 && inFlight === 0 && waves.length === 0))) reset();
         const rect = coin.getBoundingClientRect();
         const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
         if (rect.height < 1) { reset(); canvas.style.display = "none"; return; }
         const scale = coin.offsetWidth / 138;
         const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        if (ratio !== dpr) {
+        const targetSize = active ? flightSize : idleSize;
+        if (ratio !== dpr || size !== targetSize) {
+          size = targetSize;
           dpr = ratio;
           canvas.width = Math.round(size * dpr);
           canvas.height = Math.round(size * dpr);
@@ -10695,6 +10725,27 @@
         lastFrame = now;
         const strokes = segments.splice(0);
         const radius = 17 * scale;
+        waves = waves.filter(w => now-w.start < 1050);
+        let remainingFlights = inFlight;
+        // A flight uses a curved, closed trajectory in screen space. The
+        // last point is always the bead's own moving home in the rotating disc.
+        function advanceFlight(p,bx,by) {
+          const f = p.flight;
+          const t = Math.max(0,Math.min(1,(now-f.start)/f.duration));
+          if (t >= 1) {
+            p.flight = null;
+            p.dx = p.dy = p.vx = p.vy = 0;
+            p.hold = now+160;
+            remainingFlights--;
+            return;
+          }
+          const ease = t*t*(3-2*t);
+          const radial = Math.sin(Math.PI*(t+.17*Math.sin(Math.PI*t)));
+          const heading = f.heading + f.sweep*(t*t*(3-2*t));
+          const reach = f.reach*radial;
+          p.dx = (f.x-bx)*(1-ease)+Math.cos(heading)*reach;
+          p.dy = (f.y-by)*(1-ease)+Math.sin(heading)*reach;
+        }
         // The exact same field is drawn at rest and while displaced. GPU
         // frames only need CPU simulation while particles are in motion.
         if (active || !gpu) for (const p of points) {
@@ -10702,27 +10753,70 @@
           const perspective = 1400 / (1400 - depth);
           const bx = (p.x*c + p.z*s) * scale * perspective;
           const by = p.y * scale * perspective;
-          for (const stroke of strokes) {
-            const x = cx + bx + p.dx, y = cy + by + p.dy;
-            const [nx, ny] = nearest(x, y, stroke.a, stroke.b);
-            let ox = x - nx, oy = y - ny;
-            const distance = Math.hypot(ox, oy);
-            if (distance >= radius) continue;
-            if (distance < .01) { ox = p.x*.01 || 1; oy = p.y*.01; }
-            const length = Math.hypot(ox, oy) || 1;
-            const force = (1 - distance/radius) ** 1.5 * 9;
-            p.vx += (ox/length)*force; p.vy += (oy/length)*force;
+          if (p.flight) {
+            advanceFlight(p,bx,by);
+          } else if (active) {
+            for (const stroke of strokes) {
+              const x = cx+bx+p.dx, y = cy+by+p.dy;
+              const [nx,ny] = nearest(x,y,stroke.a,stroke.b);
+              let ox=x-nx, oy=y-ny;
+              const distance=Math.hypot(ox,oy);
+              if(distance>=radius) continue;
+              if(distance<.01) { ox=p.x*.01||1; oy=p.y*.01; }
+              const length=Math.hypot(ox,oy)||1;
+              const force=(1-distance/radius)**1.5*10*stroke.energy;
+              p.vx+=(ox/length)*force; p.vy+=(oy/length)*force;
+              // Only a small fraction of directly disturbed beads acquire
+              // enough energy for escape, from any angle around the coin.
+              if(remainingFlights<maxFlights && now>=p.hold &&
+                  distance<radius*.8 && random()<(.015+Math.min(.055,stroke.speed*.0012))) {
+                const lx=bx+p.dx, ly=by+p.dy;
+                const radialLength=Math.hypot(lx,ly);
+                const theta=radialLength>8?Math.atan2(ly,lx):Math.atan2(oy,ox);
+                const sign=random()<.5?-1:1;
+                const orbit=random()<.13;
+                p.flight={
+                  start:now, duration:2200+random()*1750,
+                  x:lx,y:ly,
+                  heading:theta+(random()-.5)*.72,
+                  sweep:sign*(orbit?2.5+random()*1.6:.55+random()*1.65),
+                  reach:132+random()*145+stroke.energy*25
+                };
+                p.vx=p.vy=0;
+                remainingFlights++;
+                break;
+              }
+            }
+            if (!p.flight) {
+              const damping=Math.pow(p.drag,dt);
+              p.vx=(p.vx-p.dx*p.returnRate*dt)*damping;
+              p.vy=(p.vy-p.dy*p.returnRate*dt)*damping;
+              p.dx=Math.max(-80,Math.min(80,p.dx+p.vx*dt));
+              p.dy=Math.max(-80,Math.min(80,p.dy+p.vy*dt));
+              if(Math.abs(p.dx)+Math.abs(p.dy)+Math.abs(p.vx)+Math.abs(p.vy)<.025)
+                p.dx=p.dy=p.vx=p.vy=0;
+            }
           }
-          if (active) {
-            const damping = Math.pow(.76,dt);
-            p.vx = (p.vx-p.dx*.071*dt)*damping;
-            p.vy = (p.vy-p.dy*.071*dt)*damping;
-            p.dx = Math.max(-60,Math.min(60,p.dx+p.vx*dt));
-            p.dy = Math.max(-60,Math.min(60,p.dy+p.vy*dt));
+          // The wake is a damped traveling deformation, not extra particles.
+          // It briefly ripples through the letterforms and the red surface.
+          let wx=0,wy=0;
+          if (!p.flight) for (const wave of waves) {
+            const age=now-wave.start;
+            const x=bx-wave.x,y=by-wave.y;
+            const distance=Math.hypot(x,y);
+            if(distance<.01) continue;
+            const front=age*.22;
+            const phase=(distance-front)/20;
+            if(Math.abs(phase)>2.8) continue;
+            const amp=6.5*wave.power*Math.exp(-age/560-phase*phase*.65)*Math.sin(phase*2.3);
+            wx+=x/distance*amp;wy+=y/distance*amp;
           }
-          p.sx = size/2+bx+p.dx;
-          p.sy = size/2+by+p.dy;
+          p.rx=p.dx+wx;
+          p.ry=p.dy+wy;
+          p.sx=size/2+bx+p.rx;
+          p.sy=size/2+by+p.ry;
         }
+        inFlight=remainingFlights;
         // 6,500 tiny round beads, drawn in six batched paths,
         // with no separate per-particle DOM or animation objects.
         if (gpu) {
