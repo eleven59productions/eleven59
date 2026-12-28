@@ -10498,7 +10498,7 @@
       const segments = [];
       let previous = null, active = false, lastStroke = 0, lastFrame = 0, dpr = 0;
       const idleSize = 300, flightSize = 900;
-      let size = idleSize, waves = [], inFlight = 0, lastWave = -Infinity;
+      let size = idleSize, inFlight = 0;
       const maxFlights = 64;
       for (const p of points) {
         p.flight = null;
@@ -10641,7 +10641,6 @@
             p.hold = 0;
           }
           inFlight = 0;
-          waves.length = 0;
         }
         active = false;
         segments.length = 0;
@@ -10667,13 +10666,13 @@
         // Check the swept stroke, not just its final pixel, so fast mouse
         // passes split the sphere field even if they skip over the element.
         const steps = Math.max(1, Math.min(48, Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/7)));
-        let hits = false, hitX = 0, hitY = 0;
+        let hits = false;
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
           const x = a.x + (b.x-a.x)*t, y = a.y + (b.y-a.y)*t;
           if (((x-cx)/(r.width/2+2))**2 + ((y-cy)/(r.height/2+2))**2 > 1) continue;
           const hit = document.elementFromPoint(x, y);
-          if (hit && (hit === coin || coin.contains(hit))) { hits = true; hitX = x; hitY = y; break; }
+          if (hit && (hit === coin || coin.contains(hit))) { hits = true; break; }
         }
         if (!hits) return;
         if (!active) {
@@ -10685,13 +10684,6 @@
         const speed = travel*16.667/Math.max(8, now-(a.time ?? now-16.667));
         const energy = Math.min(2.7,.72+speed/23);
         segments.push({ a, b, speed, energy });
-        // A fast slice leaves a traveling elastic wave behind it. Its
-        // expanding front disturbs neighboring beads across the whole disc.
-        if (speed > 8 && now-lastWave > 48) {
-          waves.push({ x: hitX-cx, y: hitY-cy, start: now, power: energy });
-          lastWave = now;
-          if (waves.length > 5) waves.shift();
-        }
         if (segments.length > 12) segments.shift();
       }, { passive: true });
       window.addEventListener("blur", () => { previous = null; });
@@ -10701,7 +10693,7 @@
         if (!gpu && !ctx) return;
         if (document.hidden) { reset(); return; }
         if (active && (reducedMotion.matches || channelStaticState.active || identity.running ||
-            (now-lastStroke > 1600 && inFlight === 0 && waves.length === 0))) reset();
+            (now-lastStroke > 1600 && inFlight === 0))) reset();
         const rect = coin.getBoundingClientRect();
         const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
         if (rect.height < 1) { reset(); canvas.style.display = "none"; return; }
@@ -10725,7 +10717,6 @@
         lastFrame = now;
         const strokes = segments.splice(0);
         const radius = 17 * scale;
-        waves = waves.filter(w => now-w.start < 1050);
         let remainingFlights = inFlight;
         // A flight uses a curved, closed trajectory in screen space. The
         // last point is always the bead's own moving home in the rotating disc.
@@ -10797,22 +10788,8 @@
                 p.dx=p.dy=p.vx=p.vy=0;
             }
           }
-          // The wake is a damped traveling deformation, not extra particles.
-          // It briefly ripples through the letterforms and the red surface.
-          let wx=0,wy=0;
-          if (!p.flight) for (const wave of waves) {
-            const age=now-wave.start;
-            const x=bx-wave.x,y=by-wave.y;
-            const distance=Math.hypot(x,y);
-            if(distance<.01) continue;
-            const front=age*.22;
-            const phase=(distance-front)/20;
-            if(Math.abs(phase)>2.8) continue;
-            const amp=6.5*wave.power*Math.exp(-age/560-phase*phase*.65)*Math.sin(phase*2.3);
-            wx+=x/distance*amp;wy+=y/distance*amp;
-          }
-          p.rx=p.dx+wx;
-          p.ry=p.dy+wy;
+          p.rx=p.dx;
+          p.ry=p.dy;
           p.sx=size/2+bx+p.rx;
           p.sy=size/2+by+p.ry;
         }
