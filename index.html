@@ -10695,14 +10695,13 @@
       });
 
       // Procedural microbead foley. A browser gesture unlocks Web Audio;
-      // pointer movement itself never requires a click. The existing site
-      // sound control also mutes these very quiet effects.
+      // pointer movement itself never requires a click. These effects are
+      // independent of the theme music control.
       const particleSound = (() => {
         let ac = null, master = null, noise = null, unavailable = false;
         let lastGrain = -Infinity, lastTick = -Infinity;
         const limit = (v,min,max) => Math.max(min,Math.min(max,v));
-        const allowed = () => !audio.muted && !(siteEntered && audio.paused) &&
-          !window.tvLeaving && !document.hidden;
+        const allowed = () => !window.tvLeaving && !document.hidden;
         function syncVolume() {
           if (!ac || !master) return;
           master.gain.setTargetAtTime(allowed() ? .58 : 0,ac.currentTime,.018);
@@ -10727,9 +10726,6 @@
         }
         document.addEventListener("pointerdown",unlock,{passive:true,capture:true});
         document.addEventListener("keydown",unlock,{capture:true});
-        audio.addEventListener("volumechange",syncVolume);
-        audio.addEventListener("pause",syncVolume);
-        audio.addEventListener("play",syncVolume);
         document.addEventListener("visibilitychange",syncVolume);
         function ready() {
           return ac && ac.state==="running" && master && noise && allowed();
@@ -11763,7 +11759,7 @@
       const targetSelector = 'a[href],button,[role="button"],[role="link"],[onclick],summary,input:not([type="hidden"]),textarea,select,label,.identity-overlay,.goal-overlay';
       const AudioAPI = window.AudioContext || window.webkitAudioContext;
       let context=null, buffer=null, output=null, lastTarget=null, lastTime=-Infinity;
-      const allowed=()=>!audio.muted && !window.tvLeaving && !document.hidden;
+      const allowed=()=>!window.tvLeaving && !document.hidden;
       function unlock(){
         if(!AudioAPI || !allowed())return;
         try{
@@ -11845,7 +11841,7 @@
         }catch(_){}
       }
       // Level 4: a round ceramic knock; level 5: a tiny metallic switch;
-      // level 6: a muted low electronic pulse. All share the site's mute control.
+      // level 6: a muted low electronic pulse. Independent of the theme music.
       function tierTone(level){
         if(!allowed()||!context||context.state!=="running"||!output)return;
         const t=context.currentTime;
@@ -11888,7 +11884,7 @@
         if(!event.relatedTarget)lastTarget=null;
       },{passive:true,capture:true});
       window.addEventListener("blur",()=>{lastTarget=null;});
-      audio.addEventListener("volumechange",()=>{
+      document.addEventListener("visibilitychange",()=>{
         if(output&&context)output.gain.setTargetAtTime(allowed()?.65:0,context.currentTime,.008);
       });
     })();
