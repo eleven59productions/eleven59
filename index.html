@@ -10838,8 +10838,11 @@
         const speed = Math.min(85,travel*16.667/Math.max(5, now-(a.time ?? now-16.667)));
         const energy = Math.min(1.7,.16+speed/26);
         const ux=(b.x-a.x)/travel,uy=(b.y-a.y)/travel;
+        // Gradually transition from fluid brush to a decisive cut as speed rises.
+        const cutT=Math.max(0,Math.min(1,(speed-8)/19));
+        const slice=cutT*cutT*(3-2*cutT);
         particleSound.sweep(speed,(a.x-cx)/69,(b.x-cx)/69);
-        segments.push({ a, b, speed, energy, ux, uy, born:now, weight:Math.min(1,travel/8) });
+        segments.push({ a, b, speed, energy, ux, uy, slice, born:now, weight:Math.min(1,travel/8) });
         if (segments.length > 9) segments.shift();
       }, { passive: true });
       window.addEventListener("blur", () => { previous = null; });
@@ -10905,9 +10908,8 @@
           if (p.flight) {
             advanceFlight(p,bx,by);
           } else if (active) {
-            // Soft pressure + directional advection + a pair of counter-rotating
-            // vortices. The force goes continuously to zero at the outer edge;
-            // at the cursor center there is no discontinuous left/right split.
+            // Slow movement creates pressure, advection and vortices. Fast
+            // strokes add a concentrated crosswise impulse that parts the disc.
             let fx=0,fy=0,totalWeight=0,escapeStroke=null,escapeWeight=0;
             const x=cx+bx+p.dx,y=cy+by+p.dy;
             for (const stroke of strokes) {
@@ -10920,8 +10922,19 @@
               const strength=falloff*weight*stroke.energy;
               const side=stroke.ux*oy-stroke.uy*ox;
               const curl=side*1.15;
-              fx+=strength*(.90*stroke.ux+1.25*ox-curl*oy);
-              fy+=strength*(.90*stroke.uy+1.25*oy+curl*ox);
+              const flow=1-.68*stroke.slice;
+              fx+=strength*(.90*stroke.ux+1.25*ox-curl*oy)*flow;
+              fy+=strength*(.90*stroke.uy+1.25*oy+curl*ox)*flow;
+              // A narrow, soft-edged slicing core pushes beads to opposite sides
+              // of the stroke. The surrounding liquid wake remains intact.
+              const cutRadius=.57;
+              if(stroke.slice>0 && d2<cutRadius*cutRadius){
+                const cutFalloff=(1-d2/(cutRadius*cutRadius))**1.4;
+                const split=Math.tanh(side*24 + (p.x/69)*.08);
+                const cut=weight*stroke.energy*stroke.slice*cutFalloff*split*3.65;
+                fx-=stroke.uy*cut;
+                fy+=stroke.ux*cut;
+              }
               totalWeight+=weight;
               if(strength>escapeWeight){escapeWeight=strength;escapeStroke=stroke;}
             }
