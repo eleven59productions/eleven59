@@ -10736,7 +10736,7 @@
             filter.frequency.setValueAtTime(frequency,when);
             filter.Q.value=q;
             envelope.gain.setValueAtTime(.0001,when);
-            const attack=Math.min(.022,duration*.27);
+            const attack=Math.min(.004,duration*.22);
             envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,amount),when+attack);
             envelope.gain.exponentialRampToValueAtTime(.0001,when+duration);
             source.connect(filter);
@@ -10759,14 +10759,15 @@
         function sweep(speed,startPan,endPan) {
           if (!ready() || speed<.8) return;
           const now=ac.currentTime, intensity=limit(speed/48,0,1);
-          const interval=.048-intensity*.018;
+          const interval=.046-intensity*.022;
           if(now-lastGrain<interval) return;
           lastGrain=now;
-          // Overlapping, softly enveloped grains make one continuous rustle.
-          grain({when:now,duration:.14-intensity*.025,
-            frequency:660+intensity*1450+Math.random()*130,
-            amount:.012+intensity*.038,
-            pan:startPan,endPan,q:.48+intensity*.25});
+          // A slow brush is soft sand; acceleration brightens the filtered
+          // noise into a short static crackle with an audible stereo glide.
+          grain({when:now,duration:.044-intensity*.016,
+            frequency:1250+intensity*3400+Math.random()*180,
+            amount:.026+intensity*.077,
+            pan:startPan,endPan,q:.65+intensity*.7});
         }
         function escape(flight) {
           if(!ready()) return;
@@ -10776,8 +10777,10 @@
           const p0=limit(flight.x/75,-.8,.8);
           const direction=Math.cos(flight.heading);
           const p1=limit(p0+direction*.6,-.92,.92);
-          grain({when:now+.015,duration:.095,frequency:1800+Math.random()*400,
-            amount:.008,pan:p0,endPan:p1,q:.85});
+          grain({when:now+.022,duration:.018,frequency:4300+Math.random()*500,
+            amount:.026,pan:p0,endPan:p1,q:1.7});
+          grain({when:now+.13,duration:.013,frequency:3300+Math.random()*350,
+            amount:.010,pan:p1,endPan:limit(p1+direction*.2,-.92,.92),q:1.5});
         }
         return {sweep,escape};
       })();
