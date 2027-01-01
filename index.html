@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>if(['tv','book'].includes(new URLSearchParams(location.search).get('arrival'))&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('home-arriving');</script>
   <meta charset="UTF-8">
 
   <meta
@@ -3049,6 +3050,7 @@
 @media(max-width:390px){.menu .tv-nav{font-size:7.4px;letter-spacing:.9px;}}
 #tv-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}#tv-transition.active{opacity:1;pointer-events:auto}
 
+    #arrival-transition{position:fixed;inset:0;background:#8f1616;opacity:0;pointer-events:none;z-index:2147483647;transition:opacity .85s cubic-bezier(.4,0,.2,1)}html.home-arriving,html.home-arriving body{background:#8f1616}html.home-arriving #arrival-transition{opacity:1}
     /* Site-wide hover feedback: visual changes only, no layout or click changes. */
     @media (hover:hover) and (pointer:fine) {
       :is(a[href], button, [role="button"], [role="link"], [onclick], summary):not(:disabled):not([aria-disabled="true"]):not(.channel-static):not(.identity-overlay):not(.goal-overlay):not(.logo):not(.channel-static-coin):not(.script-symbols):not(.watch-emoji-button):not(.subscribe-mailbox-button):hover {
@@ -4030,6 +4032,7 @@
 
 
   <div id="tv-transition" aria-hidden="true"></div>
+  <div id="arrival-transition" aria-hidden="true"></div>
   <script>
 
     /* =========================================================
@@ -12257,5 +12260,6 @@
 
   </script>
 
+<script>(()=>{const url=new URL(location.href);if(!['tv','book'].includes(url.searchParams.get('arrival')))return;url.searchParams.delete('arrival');history.replaceState(history.state,'',url.pathname+url.search+url.hash);requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('home-arriving')}));})();</script>
 </body>
 </html>
