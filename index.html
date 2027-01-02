@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script>if(['tv','book'].includes(new URLSearchParams(location.search).get('arrival'))&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('home-arriving');</script>
+  <script>{const arrival=new URLSearchParams(location.search).get('arrival');if(['tv','book'].includes(arrival)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('home-arriving');if(arrival==='book')document.documentElement.classList.add('book-arriving','coin-handoff');}}</script><link rel="preconnect" href="https://thebookofresults.com"><link rel="dns-prefetch" href="//thebookofresults.com">
   <meta charset="UTF-8">
 
   <meta
@@ -3112,11 +3112,25 @@
  .menu{height:9px;flex-shrink:0}
  html.coin-handoff #tv-transition,html.coin-handoff #arrival-transition{z-index:2147483646}
  html.coin-handoff .handoff-coin-canvas{z-index:2147483647!important}
- </style>
+ html.book-arriving,html.book-arriving body,html.book-arriving #arrival-transition{background:#050505}
+html.book-arriving .logo{background:transparent;box-shadow:none}html.book-arriving .logo-face{color:transparent}
+</style>
 </head>
 
 
-<body>
+<body><script>(()=>{try{
+const url=new URL(location.href),raw=url.searchParams.get('coin');if(!raw||url.searchParams.get('arrival')!=="book"||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+const transfer=JSON.parse(raw),age=Date.now()-transfer.ts;if(!Number.isFinite(transfer.phase)||!Number.isFinite(age)||age< -1000||age>30000)return;
+const canvas=document.createElement('canvas');canvas.id='coin-handoff-bridge';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:fixed;left:50%;top:calc(50dvh - 33.5px);transform:translate(-50%,-50%);width:300px;height:300px;pointer-events:none;z-index:2147483647';document.body.appendChild(canvas);
+const dpr=Math.min(devicePixelRatio||1,2);canvas.width=canvas.height=Math.round(300*dpr);const ctx=canvas.getContext('2d');if(!ctx){canvas.remove();return;}ctx.setTransform(dpr,0,0,dpr,0,0);
+const mask=document.createElement('canvas');mask.width=mask.height=414;const m=mask.getContext('2d',{willReadFrequently:true});m.scale(3,3);m.fillStyle='#fff';
+const book=false;if(book){m.font='700 19px Arial, Helvetica, sans-serif';m.textAlign='center';m.textBaseline='middle';m.fillText('The Book',69,59);m.fillText('of Results',69,79);}else{m.font='500 31px Arial, Helvetica, sans-serif';m.textAlign='left';m.textBaseline='alphabetic';const label='11:59',g=Array.from(label),widths=g.map(x=>m.measureText(x).width),metrics=m.measureText(label),baseline=69+((metrics.fontBoundingBoxAscent??24.8)-(metrics.fontBoundingBoxDescent??6.2))/2;let left=69-(widths.reduce((sum,w)=>sum+w,0)-1.5*g.length)/2;for(let i=0;i<g.length;i++){m.fillText(g[i],left,baseline);left+=widths[i]-1.5;}}
+const alpha=m.getImageData(0,0,414,414).data,colors=book?['#ffffff','#ffffff','#ffffff','#ffffff','#000000','#000000']:['#791010','#8f1616','#a31a1a','#bc2424','#f1f1f1','#ffffff'],points=[];let seed=1159;const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+for(let y=-68;y<=68;y+=1.5)for(let x=-68;x<=68;x+=1.5){const px=x+(rand()-.5)*.85,py=y+(rand()-.5)*.85;if(px*px+py*py>68.6*68.6)continue;const z=(rand()-.5)*1.45,tone=rand(),ix=Math.max(0,Math.min(413,Math.round((px+69)*3))),iy=Math.max(0,Math.min(413,Math.round((py+69)*3))),letter=alpha[(iy*414+ix)*4+3]>(book?55:95);points.push({x:px,y:py,z,i:letter?4+Math.floor(tone*2):Math.floor(tone*4)});}
+while(points.length>6500){const k=Math.floor(rand()*points.length);points[k]=points[points.length-1];points.pop();}const buckets=colors.map((_,i)=>points.filter(p=>p.i===i));
+const ages=Array.isArray(transfer.ages)?transfer.ages.filter(Number.isFinite).slice(-20):[];
+function draw(){if(!canvas.isConnected)return;const elapsed=Math.max(0,Date.now()-transfer.ts);let theta=(transfer.phase+elapsed)/9000*2*Math.PI;for(const a of ages){const t=Math.min(1,Math.max(0,(a+elapsed)/3400));theta+=2*Math.PI*(21*t**2-70*t**3+105*t**4-84*t**5+35*t**6-6*t**7);}const c=Math.cos(theta),s=Math.sin(theta),x=Number.isFinite(transfer.x)?transfer.x:0,y=Number.isFinite(transfer.y)?transfer.y:0;canvas.style.transform='translate(-50%,-50%) translate('+x+'px,'+y+'px)';ctx.clearRect(0,0,300,300);for(let i=0;i<buckets.length;i++){ctx.fillStyle=colors[i];ctx.beginPath();for(const p of buckets[i]){const k=1400/(1400-(-p.x*s+p.z*c)),px=150+(p.x*c+p.z*s)*k,py=150+p.y*k;ctx.moveTo(px+.85,py);ctx.arc(px,py,.85,0,Math.PI*2);}ctx.fill();}requestAnimationFrame(draw);}draw();setTimeout(()=>canvas.remove(),5000);
+}catch(_){}})();</script>
 
 
   <!-- =======================================================
@@ -4068,7 +4082,7 @@
       const volume=audio.volume,start=performance.now();
       tvOriginalVolume=volume;
       veil.style.transitionDuration=duration+"ms";
-      if(bookDestination)document.documentElement.classList.add("coin-handoff");
+      if(bookDestination){document.documentElement.classList.add("coin-handoff");coinSlice.morphTo(1,duration);}
       veil.classList.add("active");
       function finish(){audio.pause();audio.volume=volume;if(bookDestination){const r=coin.getBoundingClientRect(),target=new URL(destination);target.searchParams.set("arrival","eleven59");window.location.assign(coinHandoffURL(target.href,rotationStart,(movement.active||movement.returning)?[]:coinImpulses.map(p=>p.start),r.left+r.width/2-innerWidth/2,r.top+r.height/2-document.querySelector(".center").clientHeight/2+33.5));}else window.location.assign(destination);}
       if(!duration){finish();return false;}
@@ -4079,6 +4093,7 @@
     window.addEventListener("pageshow",()=>{
       cancelAnimationFrame(tvTransitionFrame);
       window.tvLeaving=false;
+      coinSlice.resetMorph();
       if(!document.documentElement.classList.contains("home-arriving"))document.documentElement.classList.remove("coin-handoff");
       if(tvOriginalVolume!==null)audio.volume=tvOriginalVolume;
       document.getElementById("tv-transition").classList.remove("active");
@@ -10521,39 +10536,22 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
       let canvas = document.createElement("canvas");
       let ctx = null;
 
-      // Sample the same typography as the DOM logo into a high-resolution
-      // alpha mask, then assign white beads to the glyphs themselves.
-      const maskCanvas = document.createElement("canvas");
-      maskCanvas.width = maskCanvas.height = 414;
-      const mask = maskCanvas.getContext("2d", { willReadFrequently: true });
-      if (!mask) return { draw() {} };
-      const face = coin.querySelector(".logo-face.front");
-      const font = getComputedStyle(face);
-      const label = face.textContent.trim();
-      mask.scale(3, 3);
-      mask.font = font.fontWeight + " " + font.fontSize + " " + font.fontFamily;
-      mask.fillStyle = "#fff";
-      mask.textAlign = "left";
-      mask.textBaseline = "alphabetic";
-      const spacing = parseFloat(font.letterSpacing) || 0;
-      const glyphs = Array.from(label);
-      const widths = glyphs.map(glyph => mask.measureText(glyph).width);
-      const metrics = mask.measureText(label);
-      const ascent = metrics.fontBoundingBoxAscent ?? parseFloat(font.fontSize) * .8;
-      const descent = metrics.fontBoundingBoxDescent ?? parseFloat(font.fontSize) * .2;
-      const baseline = 69 + (ascent - descent) / 2;
-      let left = 69 - (widths.reduce((sum, width) => sum + width, 0) +
-        spacing * glyphs.length) / 2;
-      for (let i = 0; i < glyphs.length; i++) {
-        mask.fillText(glyphs[i], left, baseline);
-        left += widths[i] + spacing;
+      // Both destinations use the identical physical bead lattice and two title masks.
+      function titleMask(book) {
+        const surface=document.createElement("canvas");surface.width=surface.height=414;
+        const m=surface.getContext("2d",{willReadFrequently:true});if(!m)return null;
+        m.scale(3,3);m.fillStyle="#fff";
+        if(book){m.font="700 19px Arial, Helvetica, sans-serif";m.textAlign="center";m.textBaseline="middle";m.fillText("The Book",69,59);m.fillText("of Results",69,79);}
+        else{m.font="500 31px Arial, Helvetica, sans-serif";m.textAlign="left";m.textBaseline="alphabetic";
+          const label="11:59",spacing=-1.5,glyphs=Array.from(label),widths=glyphs.map(g=>m.measureText(g).width),metrics=m.measureText(label);
+          const ascent=metrics.fontBoundingBoxAscent??24.8,descent=metrics.fontBoundingBoxDescent??6.2,baseline=69+(ascent-descent)/2;
+          let left=69-(widths.reduce((sum,width)=>sum+width,0)+spacing*glyphs.length)/2;
+          for(let i=0;i<glyphs.length;i++){m.fillText(glyphs[i],left,baseline);left+=widths[i]+spacing;}}
+        return m.getImageData(0,0,414,414).data;
       }
-      const glyphAlpha = mask.getImageData(0, 0, 414, 414).data;
-      function isLetter(x, y) {
-        const ix = Math.max(0, Math.min(413, Math.round((x + 69) * 3)));
-        const iy = Math.max(0, Math.min(413, Math.round((y + 69) * 3)));
-        return glyphAlpha[(iy * 414 + ix) * 4 + 3] > 95;
-      }
+      const homeAlpha=titleMask(false),bookAlpha=titleMask(true);
+      if(!homeAlpha||!bookAlpha)return {draw(){},morphTo(){},resetMorph(){},activate(){},points:[]};
+      function isLetter(mask,x,y,threshold){const ix=Math.max(0,Math.min(413,Math.round((x+69)*3))),iy=Math.max(0,Math.min(413,Math.round((y+69)*3)));return mask[(iy*414+ix)*4+3]>threshold;}
       const points = [];
       let seed = 1159;
       function random() {
@@ -10566,9 +10564,11 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
           const px = x + (random() - .5) * .85;
           const py = y + (random() - .5) * .85;
           if (px * px + py * py > 68.6 * 68.6) continue;
+          const z=(random()-.5)*1.45,tone=random();
           points.push({
-            x: px, y: py, z: (random() - .5) * 1.45,
-            tint: isLetter(px, py) ? 4 + Math.floor(random() * 2) : Math.floor(random() * 4),
+            x:px,y:py,z,
+            tint:isLetter(homeAlpha,px,py,95)?4+Math.floor(tone*2):Math.floor(tone*4),
+            bookTint:isLetter(bookAlpha,px,py,55)?4+Math.floor(tone*2):Math.floor(tone*4),
             dx: 0, dy: 0, vx: 0, vy: 0,
             sx: 0, sy: 0
           });
@@ -10580,7 +10580,11 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
         points[j] = points[points.length - 1];
         points.pop();
       }
-      const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424", "#f1f1f1", "#ffffff"];
+      const palette = ["#791010", "#8f1616", "#a31a1a", "#bc2424", "#f1f1f1", "#ffffff"],bookPalette=["#ffffff","#ffffff","#ffffff","#ffffff","#000000","#000000"];
+      const originMorph=0;let morph=originMorph,morphStart=0,morphFrom=originMorph,morphGoal=originMorph,morphDuration=0;
+      function morphTo(goal,duration){morphFrom=morph;morphGoal=goal;morphStart=performance.now();morphDuration=Math.max(0,duration);segments.length=0;previous=null;if(!morphDuration){morph=goal;reset();}}
+      function resetMorph(){morph=originMorph;morphFrom=morphGoal=originMorph;morphDuration=0;}
+      function activate(now){if(!active){active=true;lastFrame=now;}lastStroke=now;}
       const buckets = palette.map((_, i) => points.filter(p => p.tint === i));
       const finePointer = matchMedia("(any-hover: hover) and (any-pointer: fine)");
       const segments = [];
@@ -10609,6 +10613,8 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
           const vertex = `
             attribute vec3 aPosition;
             attribute vec3 aColor;
+            attribute vec3 aAltColor;
+            uniform float uMorph;
             attribute vec2 aOffset;
             uniform vec2 uRotation;
             uniform float uScale;
@@ -10622,7 +10628,8 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
               vec2 p = projected+aOffset;
               gl_Position = vec4(p.x/uHalfSize, -p.y/uHalfSize, 0.0, 1.0);
               gl_PointSize = uPointSize;
-              vColor = aColor;
+              float wave=clamp(uMorph*1.22-((aPosition.x+69.0)/138.0)*0.22,0.0,1.0);
+              vColor=mix(aColor,aAltColor,smoothstep(0.0,1.0,wave));
             }`;
           const fragment = `
             precision mediump float;
@@ -10647,19 +10654,19 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
           if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
           gl.useProgram(program);
           const ordered = buckets.flat();
-          const vertices = new Float32Array(ordered.length*6);
+          const vertices = new Float32Array(ordered.length*9);
           const offsets = new Float32Array(ordered.length*2);
           ordered.forEach((p,i) => {
-            const rgb = parseInt(palette[p.tint].slice(1),16);
-            vertices.set([p.x,p.y,p.z,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255],i*6);
+            const rgb=parseInt(palette[p.tint].slice(1),16),alt=parseInt(bookPalette[p.bookTint].slice(1),16);
+            vertices.set([p.x,p.y,p.z,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255,((alt>>16)&255)/255,((alt>>8)&255)/255,(alt&255)/255],i*9);
           });
           const geometry = gl.createBuffer();
           gl.bindBuffer(gl.ARRAY_BUFFER,geometry);
           gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
-          for (const [name,offset] of [["aPosition",0],["aColor",12]]) {
+          for (const [name,offset] of [["aPosition",0],["aColor",12],["aAltColor",24]]) {
             const location = gl.getAttribLocation(program,name);
             gl.enableVertexAttribArray(location);
-            gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
+            gl.vertexAttribPointer(location,3,gl.FLOAT,false,36,offset);
           }
           const offsetBuffer = gl.createBuffer();
           gl.bindBuffer(gl.ARRAY_BUFFER,offsetBuffer);
@@ -10670,7 +10677,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
           const rotationUniform = gl.getUniformLocation(program,"uRotation");
           const scaleUniform = gl.getUniformLocation(program,"uScale");
           const pointUniform = gl.getUniformLocation(program,"uPointSize");
-          const halfSizeUniform = gl.getUniformLocation(program,"uHalfSize");
+          const halfSizeUniform = gl.getUniformLocation(program,"uHalfSize"),morphUniform=gl.getUniformLocation(program,"uMorph");
           gl.enable(gl.BLEND);
           gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
           gl.clearColor(0,0,0,0);
@@ -10694,6 +10701,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
               gl.uniform1f(scaleUniform,scale);
               gl.uniform1f(pointUniform,Math.max(1,1.7*scale*ratio));
               gl.uniform1f(halfSizeUniform,size/2);
+              gl.uniform1f(morphUniform,morph);
               gl.drawArrays(gl.POINTS,0,ordered.length);
             }
           };
@@ -10705,7 +10713,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
       if (!gpu) {
         canvas = document.createElement("canvas");
         ctx = canvas.getContext("2d", { alpha: true });
-        if (!ctx) return { draw() {} };
+        if (!ctx) return {draw(){},morphTo(){},resetMorph(){},activate(){},points:[]};
       }
       function mountCanvas() {
         canvas.setAttribute("aria-hidden","true");
@@ -10840,7 +10848,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
       }
       document.addEventListener("pointermove", event => {
         if (event.pointerType !== "mouse" || !finePointer.matches || reducedMotion.matches ||
-            channelStaticState.active || identity.running || document.hidden) return;
+            channelStaticState.active || identity.running || document.hidden || morphDuration) return;
         const now = performance.now();
         const b = { x: event.clientX, y: event.clientY };
         const a = previous && now - previous.time < 150 ? previous : b;
@@ -10887,6 +10895,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
       document.addEventListener("pointerleave", () => { previous = null; });
       function draw(now, angle) {
         if (!gpu && !ctx) return;
+        if(morphDuration){const t=Math.max(0,Math.min(1,(now-morphStart)/morphDuration)),ease=t*t*(3-2*t);morph=morphFrom+(morphGoal-morphFrom)*ease;if(t===1){morphDuration=0;reset();}}
         if (document.hidden) { reset(); return; }
         if (active && (reducedMotion.matches || channelStaticState.active || identity.running ||
             (now-lastStroke > 4500 && inFlight === 0))) reset();
@@ -10907,6 +10916,7 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
         canvas.style.left = (cx - size / 2) + "px";
         canvas.style.top = (cy - size / 2) + "px";
         canvas.style.display = "block";
+        document.getElementById('coin-handoff-bridge')?.remove();
         coin.classList.add("coin-slicing");
         const rad = angle * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
         const dt = Math.max(.3, Math.min(2, (now - lastFrame) / 16.667));
@@ -11007,8 +11017,9 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
                 p.dx=p.dy=p.vx=p.vy=0;
             }
           }
-          p.rx=p.dx;
-          p.ry=p.dy;
+          const settle=morphDuration?Math.max(0,1-(now-morphStart)/morphDuration):1;
+          p.rx=p.dx*settle;
+          p.ry=p.dy*settle;
           p.sx=size/2+bx+p.rx;
           p.sy=size/2+by+p.ry;
         }
@@ -11022,17 +11033,16 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, size, size);
         const bead = .85 * scale;
-        for (let i = 0; i < palette.length; i++) {
-          ctx.fillStyle = palette[i];
-          ctx.beginPath();
-          for (const p of buckets[i]) {
-            ctx.moveTo(p.sx+bead,p.sy);
-            ctx.arc(p.sx,p.sy,bead,0,Math.PI*2);
-          }
-          ctx.fill();
+        if(morph===0||morph===1){
+          const alt=morph===1,colors=alt?bookPalette:palette;
+          for(let i=0;i<colors.length;i++){ctx.fillStyle=colors[i];ctx.beginPath();for(const p of points){if((alt?p.bookTint:p.tint)!==i)continue;ctx.moveTo(p.sx+bead,p.sy);ctx.arc(p.sx,p.sy,bead,0,Math.PI*2);}ctx.fill();}
+        }else{
+          const groups=new Map();
+          for(const p of points){const wave=Math.max(0,Math.min(1,morph*1.22-((p.x+69)/138)*.22)),q=Math.round(wave*wave*(3-2*wave)*24),key=p.tint*150+p.bookTint*25+q;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p);}
+          for(const group of groups.values()){const p=group[0],wave=Math.max(0,Math.min(1,morph*1.22-((p.x+69)/138)*.22)),t=wave*wave*(3-2*wave),a=parseInt(palette[p.tint].slice(1),16),b=parseInt(bookPalette[p.bookTint].slice(1),16),mix=shift=>Math.round(((a>>shift)&255)*(1-t)+((b>>shift)&255)*t);ctx.fillStyle="rgb("+mix(16)+","+mix(8)+","+mix(0)+")";ctx.beginPath();for(const beadPoint of group){ctx.moveTo(beadPoint.sx+bead,beadPoint.sy);ctx.arc(beadPoint.sx,beadPoint.sy,bead,0,Math.PI*2);}ctx.fill();}
         }
       }
-      return { draw };
+      return {draw,morphTo,resetMorph,activate,points,sweep:particleSound.sweep};
     })();
 
     function syncRotation(now) {
@@ -12274,6 +12284,6 @@ function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL
 
   </script>
 
-<script>(()=>{const url=new URL(location.href);if(!['tv','book'].includes(url.searchParams.get('arrival')))return;url.searchParams.delete('arrival');url.searchParams.delete('coin');history.replaceState(history.state,'',url.pathname+url.search+url.hash);requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('home-arriving');setTimeout(()=>{if(!window.tvLeaving)document.documentElement.classList.remove('coin-handoff')},900)}));})();</script>
+<script>(()=>{const url=new URL(location.href);if(!['tv','book'].includes(url.searchParams.get('arrival')))return;url.searchParams.delete('arrival');url.searchParams.delete('coin');history.replaceState(history.state,'',url.pathname+url.search+url.hash);requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('home-arriving');setTimeout(()=>{if(!window.tvLeaving)document.documentElement.classList.remove('coin-handoff','book-arriving')},900)}));})();</script>
 </body>
 </html>
