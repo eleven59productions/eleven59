@@ -3109,7 +3109,10 @@
       position:fixed;z-index:51;pointer-events:none;display:none;
     }
 
-</style>
+ .menu{height:9px;flex-shrink:0}
+ html.coin-handoff #tv-transition,html.coin-handoff #arrival-transition{z-index:2147483646}
+ html.coin-handoff .handoff-coin-canvas{z-index:2147483647!important}
+ </style>
 </head>
 
 
@@ -4056,7 +4059,7 @@
     let tvOriginalVolume=null;
     function openTV(event) {
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return true;
-      const destination=event.currentTarget.href;
+      const destination=event.currentTarget.href,bookDestination=new URL(destination).hostname.replace(/^www\./,"")==="thebookofresults.com";
       event.preventDefault();
       if(window.tvLeaving)return false;
       window.tvLeaving=true;
@@ -4065,8 +4068,9 @@
       const volume=audio.volume,start=performance.now();
       tvOriginalVolume=volume;
       veil.style.transitionDuration=duration+"ms";
+      if(bookDestination)document.documentElement.classList.add("coin-handoff");
       veil.classList.add("active");
-      function finish(){audio.pause();audio.volume=volume;window.location.assign(destination);}
+      function finish(){audio.pause();audio.volume=volume;if(bookDestination){const r=coin.getBoundingClientRect(),target=new URL(destination);target.searchParams.set("arrival","eleven59");window.location.assign(coinHandoffURL(target.href,rotationStart,(movement.active||movement.returning)?[]:coinImpulses.map(p=>p.start),r.left+r.width/2-innerWidth/2,r.top+r.height/2-document.querySelector(".center").clientHeight/2+33.5));}else window.location.assign(destination);}
       if(!duration){finish();return false;}
       function fade(now){const t=Math.min(1,(now-start)/duration);const eased=t*t*(3-2*t);audio.volume=volume*(1-eased);if(t<1)tvTransitionFrame=requestAnimationFrame(fade);else finish();}
       tvTransitionFrame=requestAnimationFrame(fade);
@@ -4075,6 +4079,7 @@
     window.addEventListener("pageshow",()=>{
       cancelAnimationFrame(tvTransitionFrame);
       window.tvLeaving=false;
+      if(!document.documentElement.classList.contains("home-arriving"))document.documentElement.classList.remove("coin-handoff");
       if(tvOriginalVolume!==null)audio.volume=tvOriginalVolume;
       document.getElementById("tv-transition").classList.remove("active");
     });
@@ -5510,8 +5515,14 @@
     const rotationDuration =
       9000;
 
-    let rotationStart =
-      performance.now();
+    function readCoinHandoff(){try{const url=new URL(location.href),raw=url.searchParams.get("coin");if(!raw)return null;const p=JSON.parse(raw),age=Date.now()-p.ts;if(!Number.isFinite(age)||age< -1000||age>30000||!Number.isFinite(p.phase))return null;return {phase:((p.phase+Math.max(0,age))%9000+9000)%9000,ages:Array.isArray(p.ages)?p.ages.filter(Number.isFinite).map(x=>x+Math.max(0,age)).filter(x=>x>=0&&x<3400).slice(-20):[],x:Number.isFinite(p.x)?p.x:0,y:Number.isFinite(p.y)?p.y:0};}catch(_){return null;}}
+function coinHandoffURL(destination,base,ages,offsetX,offsetY){const url=new URL(destination),now=performance.now();url.searchParams.set("coin",JSON.stringify({ts:Date.now(),phase:((now-base)%9000+9000)%9000,ages:ages.filter(t=>now-t>=0&&now-t<3400).slice(-20).map(t=>now-t),x:Math.round(offsetX*100)/100,y:Math.round(offsetY*100)/100}));return url.href;}
+
+    const incomingCoin=readCoinHandoff();
+    let rotationStart=performance.now()-(incomingCoin?.phase??(Date.now()%9000));
+    const arrivalOffsetStart=performance.now();
+    const arrivalOffset={x:incomingCoin?.x||0,y:incomingCoin?.y||0};
+    if(incomingCoin)document.documentElement.classList.add("coin-handoff");
 
     const possessionExitLeadMs =
       250;
@@ -5522,8 +5533,7 @@
     const coinSpinDegrees =
       360;
 
-    const coinImpulses =
-      [];
+    const coinImpulses = incomingCoin?.ages.map(age=>({start:performance.now()-age}))||[];
 
     const qaImpulses =
       [];
@@ -10699,6 +10709,7 @@
       }
       function mountCanvas() {
         canvas.setAttribute("aria-hidden","true");
+        canvas.classList.add("handoff-coin-canvas");
         canvas.style.cssText = "position:fixed;pointer-events:none;z-index:0;display:none;";
         document.body.insertBefore(canvas, document.querySelector(".center"));
       }
@@ -11532,6 +11543,8 @@
       }
 
 
+      const arrivalT=Math.min(1,Math.max(0,(now-arrivalOffsetStart)/1100)),arrivalEase=(1-arrivalT)**3;
+      coin.style.translate=arrivalT<1?(arrivalOffset.x*arrivalEase)+"px "+(arrivalOffset.y*arrivalEase)+"px":"none";
       coinSlice.draw(now, baseAngle + ((movement.active || movement.returning) ? 0 : coinImpulseAngle));
 
       qaLogo.style.transform =
@@ -12261,6 +12274,6 @@
 
   </script>
 
-<script>(()=>{const url=new URL(location.href);if(!['tv','book'].includes(url.searchParams.get('arrival')))return;url.searchParams.delete('arrival');history.replaceState(history.state,'',url.pathname+url.search+url.hash);requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('home-arriving')}));})();</script>
+<script>(()=>{const url=new URL(location.href);if(!['tv','book'].includes(url.searchParams.get('arrival')))return;url.searchParams.delete('arrival');url.searchParams.delete('coin');history.replaceState(history.state,'',url.pathname+url.search+url.hash);requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('home-arriving');setTimeout(()=>{if(!window.tvLeaving)document.documentElement.classList.remove('coin-handoff')},900)}));})();</script>
 </body>
 </html>
