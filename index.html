@@ -3353,7 +3353,7 @@
       >
         11:59
       </button>
-      is a production company focused on stories that are original, <a href="https://thebookofresults.com/">surprising</a> and commercial.
+      is a production company focused on stories that are original, <a href="https://thebookofresults.com/" onclick="return openTV(event)">surprising</a> and commercial.
     </p>
 
     <p>
@@ -4056,6 +4056,7 @@
     let tvOriginalVolume=null;
     function openTV(event) {
       if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return true;
+      const destination=event.currentTarget.href;
       event.preventDefault();
       if(window.tvLeaving)return false;
       window.tvLeaving=true;
@@ -4065,7 +4066,7 @@
       tvOriginalVolume=volume;
       veil.style.transitionDuration=duration+"ms";
       veil.classList.add("active");
-      function finish(){audio.pause();audio.volume=volume;window.location.assign("https://eleven59.tv/");}
+      function finish(){audio.pause();audio.volume=volume;window.location.assign(destination);}
       if(!duration){finish();return false;}
       function fade(now){const t=Math.min(1,(now-start)/duration);const eased=t*t*(3-2*t);audio.volume=volume*(1-eased);if(t<1)tvTransitionFrame=requestAnimationFrame(fade);else finish();}
       tvTransitionFrame=requestAnimationFrame(fade);
