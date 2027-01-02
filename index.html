@@ -4080,13 +4080,6 @@ html.coin-arrival-visible .handoff-coin-canvas{z-index:2147483647!important}html
 
 
 // A real next-edge handoff: never alter, accelerate, or restart the coin's spin.
-function nextCoinEdge(angleAt,now){
- const angle=angleAt(now),target=90+180*(Math.floor((angle-90)/180)+1);
- let lo=now,hi=now+4800;
- for(let i=0;i<36;i++){const mid=(lo+hi)/2;if(angleAt(mid)<target)lo=mid;else hi=mid;}
- return {target,time:hi};
-}
-function warmCoinDestination(destination){if(document.querySelector('link[data-coin-prefetch]'))return;const hint=document.createElement('link');hint.rel='prefetch';hint.href=destination;hint.dataset.coinPrefetch='1';document.head.append(hint);}
 function prepareCoinEdgeClick(){
  let ac=null;
  try{const API=window.AudioContext||window.webkitAudioContext;if(API){ac=new API();if(ac.state==="suspended")ac.resume().catch(()=>{});}}catch(_){}
@@ -4096,29 +4089,6 @@ function prepareCoinEdgeClick(){
    source.buffer=buffer;f.type="bandpass";f.frequency.value=2400;f.Q.value=1.2;g.gain.setValueAtTime(.038,t);g.gain.exponentialRampToValueAtTime(.0001,t+.024);source.connect(f);f.connect(g);g.connect(ac.destination);source.onended=()=>{source.disconnect();f.disconnect();g.disconnect();setTimeout(()=>ac.close().catch(()=>{}),80);};source.start(t);
  }catch(_){}};
 }
-function naturalEdgeTransfer({angleAt,veil,from,to,onEdge,onFade,onFinish}){
- const start=performance.now(),edge=nextCoinEdge(angleAt,start),wait=Math.max(0,edge.time-start),click=prepareCoinEdgeClick();
- let finishTimer=0,cancelled=false,switched=false;
- veil.style.backgroundColor=from;
- document.documentElement.classList.add("coin-waiting");veil.style.transition="none";veil.style.opacity="0";veil.style.pointerEvents="auto";veil.classList.add("active");
- const fadeLength=Math.min(440,wait),fadeStart=edge.time-fadeLength;
- function run(now){
-   if(cancelled)return;
-   const fade=Math.max(0,Math.min(1,(now-fadeStart)/Math.max(1,fadeLength))),ease=fade*fade*(3-2*fade);veil.style.opacity=String(ease);if(onFade)onFade(ease);
-   if(!switched&&angleAt(now)>=edge.target){
-      switched=true;document.documentElement.classList.remove("coin-waiting");
-      // The thin edge is the cut: no intermediate logo or spinning-speed change.
-      veil.style.opacity="1";veil.style.transition="background-color 300ms cubic-bezier(.22,.61,.36,1)";
-      veil.style.backgroundColor=to;onEdge();click();
-      if(window.coinEdgeFrame===run)window.coinEdgeFrame=null;
-      finishTimer=setTimeout(()=>{if(!cancelled)onFinish();},420);return;
-   }
- }
- window.coinEdgeFrame=run;
- return ()=>{cancelled=true;document.documentElement.classList.remove("coin-waiting");if(window.coinEdgeFrame===run)window.coinEdgeFrame=null;clearTimeout(finishTimer);};
-}
-
-    let edgeTransferCancel=null;
     let tvTransitionFrame=0;
     let tvOriginalVolume=null;
     function openTV(event) {
@@ -4134,7 +4104,16 @@ function naturalEdgeTransfer({angleAt,veil,from,to,onEdge,onFade,onFinish}){
       veil.style.transitionDuration=duration+"ms";
       if(!bookDestination)veil.classList.add("active");
       function finish(){audio.pause();audio.volume=volume;if(bookDestination){const r=coin.getBoundingClientRect(),center=window.coinOpticalCenter??{x:r.left+r.width/2,y:r.top+r.height/2},target=new URL(destination);target.searchParams.set("arrival","eleven59");window.location.assign(coinHandoffURL(target.href,rotationStart,(movement.active||movement.returning)?[]:coinImpulses.map(p=>p.start),center.x-innerWidth/2,center.y-document.querySelector(".center").clientHeight/2+33.5));}else window.location.assign(destination);}
-      if(bookDestination){document.documentElement.classList.add('coin-handoff');if(!duration){coinSlice.morphTo(1,0);finish();return false;}const base=rotationStart,spins=(movement.active||movement.returning)?[]:coinImpulses.map(p=>p.start);const angleAt=t=>(t-base)/25+spins.reduce((sum,s)=>sum+360*coinSpinProgress(Math.max(0,Math.min(1,(t-s)/3400))),0);edgeTransferCancel=naturalEdgeTransfer({angleAt,veil,from:'#050505',to:'#8f1616',onEdge:()=>coinSlice.morphTo(1,95),onFade:t=>{audio.volume=volume*(1-t*t*(3-2*t));},onFinish:finish});return false;}
+      if(bookDestination){
+        if(duration){
+          document.documentElement.classList.add('coin-handoff');
+          veil.style.transition='opacity 150ms cubic-bezier(.22,.61,.36,1), background-color 150ms cubic-bezier(.22,.61,.36,1)';
+          veil.style.backgroundColor='#8f1616';veil.classList.add('active');
+          coinSlice.morphTo(1,95);prepareCoinEdgeClick()();
+        }
+        // Navigate immediately; the destination continues the current coin phase.
+        finish();return false;
+      }
       if(!duration){finish();return false;}
       function fade(now){const t=Math.min(1,(now-start)/duration);const eased=t*t*(3-2*t);audio.volume=volume*(1-eased);if(t<1)tvTransitionFrame=requestAnimationFrame(fade);else finish();}
       tvTransitionFrame=requestAnimationFrame(fade);
@@ -4142,7 +4121,6 @@ function naturalEdgeTransfer({angleAt,veil,from,to,onEdge,onFade,onFinish}){
     }
     window.addEventListener("pageshow",()=>{
       cancelAnimationFrame(tvTransitionFrame);
-      edgeTransferCancel?.();edgeTransferCancel=null;
       const edgeVeil=document.getElementById('tv-transition');edgeVeil.style.removeProperty('background-color');edgeVeil.style.removeProperty('transition');edgeVeil.style.removeProperty('opacity');edgeVeil.style.removeProperty('pointer-events');
       window.tvLeaving=false;
       coinSlice.resetMorph();
